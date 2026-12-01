@@ -63,7 +63,7 @@ class Desk:
                 run["proxy"] = self.proxy       # this run only, as before
         b = Browser(name, **run)
         b.on_event = self.on_event
-        sidebar.install(b, show=show, kept=self.kept)
+        sidebar.install(b, show=show, kept=self.kept, welcome=True)
         return b
 
     def serve(self, b):

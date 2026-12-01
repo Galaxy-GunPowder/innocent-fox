@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Welcome</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="chrome://global/skin/global.css">
+  <link rel="stylesheet" href="welcome.css">
+  <script src="welcome.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Welcome to Innocent Fox</h1>
+    <p class="lead">Firefox with a separate identity for each profile.</p>
+    <p class="where">Two buttons on the toolbar, top right:</p>
+
+    <section class="item">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.6"/><circle cx="8" cy="8" r="2.6"/>
+        <path d="M8 5.4H14.07M5.75 9.3L2.72 4.05M10.25 9.3L7.22 14.55"/>
+      </svg>
+      <div class="text">
+        <h2>Profiles</h2>
+        <p>Switch profiles, change their 13 settings, add or delete one.</p>
+      </div>
+      <button id="profiles" class="primary">Open Profiles</button>
+    </section>
+
+    <section class="item">
+      <img id="a-icon" class="icon" alt="">
+      <div class="text">
+        <h2>Adorea</h2>
+        <p>Fills in job applications for you, each job in its own tab.</p>
+      </div>
+      <button id="adorea">Open Adorea</button>
+    </section>
+
+    <p class="once">This page opens each time Innocent Fox starts.</p>
+  </main>
+</body>
+</html>

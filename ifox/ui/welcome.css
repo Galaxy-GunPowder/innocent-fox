@@ -1,0 +1,73 @@
+/* The welcome page: in front each time Innocent Fox is launched by hand. */
+:root {
+  --radius: var(--border-radius-medium, 8px);
+  --line: var(--border-color, color-mix(in srgb, currentColor 18%, transparent));
+  --soft: var(--text-color-deemphasized, color-mix(in srgb, currentColor 65%, transparent));
+  --box: var(--background-color-box, color-mix(in srgb, currentColor 5%, transparent));
+  --accent: var(--color-accent-primary, AccentColor);
+}
+
+html { height: 100%; }
+body {
+  min-height: 100%;
+  margin: 0;
+  font: message-box;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text-color, CanvasText);
+  background: var(--background-color-canvas, Canvas);
+}
+main {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 72px 24px 48px;
+}
+h1 { margin: 0; font-size: 32px; font-weight: 600; }
+.lead { margin: 8px 0 36px; font-size: 18px; color: var(--soft); }
+.where { margin: 0 0 12px; }
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--box);
+}
+.icon { flex: none; width: 32px; height: 32px; object-fit: contain; }
+.text { flex: 1; min-width: 0; }
+.text h2 { margin: 0 0 2px; font-size: 18px; font-weight: 600; }
+.text p { margin: 0; color: var(--soft); }
+
+button {
+  flex: none;
+  min-height: 38px;
+  margin: 0;
+  padding: 6px 18px;
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--button-background-color, var(--box));
+  cursor: pointer;
+}
+button:hover { background: var(--button-background-color-hover, var(--box)); }
+button.primary {
+  border-color: transparent;
+  background: var(--button-background-color-primary, var(--accent));
+  color: var(--button-text-color-primary, white);
+  font-weight: 600;
+}
+button.primary:hover { background: var(--button-background-color-primary-hover, var(--accent)); }
+
+.once { margin: 24px 0 0; color: var(--soft); }
+
+@media (max-width: 520px) {
+  main { padding-top: 40px; }
+  .item { flex-wrap: wrap; }
+  .item button { width: 100%; }
+}

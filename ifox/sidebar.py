@@ -1,5 +1,7 @@
 """Toolbar buttons and their pages for a person using Innocent Fox by hand.
 
+Welcome: a page in front each time Innocent Fox is launched by hand, saying what
+the two buttons do. Scripted Browser() runs never get it.
 Profile: a page in its own tab. Pick a profile, change its settings, run it
 (the window reloads with that profile), make a new one, wipe one's history.
 It is a tab, not a sidebar, so the page beside it keeps its full width.
@@ -100,10 +102,16 @@ return await B.start(args[1]);
 """
 
 
-def install(b, show="", kept=None):
+#: The welcome page: in front each time the browser is launched by hand, a profile switch included.
+WELCOME = "chrome://ifox-profiles/content/welcome.html"
+
+
+def install(b, show="", kept=None, welcome=False):
     """Add the buttons and panels to browser b; show = a panel id to open now.
-    kept = what the Adorea pack asked to keep from the last window (its sign-in), if any."""
-    placed = b.call("chrome", code=(UI / "setup.js").read_text(encoding="utf-8"), args=[panels(), show])
+    kept = what the Adorea pack asked to keep from the last window (its sign-in), if any.
+    welcome = open the welcome page in front (every launch by hand)."""
+    placed = b.call("chrome", code=(UI / "setup.js").read_text(encoding="utf-8"),
+                    args=[panels(), show, WELCOME if welcome else ""])
     spec = PACKS / "adorea" / "pack.json"
     if spec.exists():
         start = json.loads(spec.read_text(encoding="utf-8")).get("start")

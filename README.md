@@ -118,9 +118,25 @@ Public bot and fingerprint checkers, run on 21 November 2026 with the built-in d
 
 ## How to use
 
-### Manage profiles
+### Select browser profile: by code or in the browser
 
-#### Create a new profile
+By code when a script drives the browser; in the browser when you use it by hand.
+
+#### 1. By code: automating the browser
+
+##### Select a profile
+
+Pass the profile's name to `Browser`.
+
+```python
+from ifox import Browser
+
+with Browser("myprofile") as b:             # a saved profile, by name
+    b.open("https://example.com/")
+    b.wait_closed()
+```
+
+##### Create a new profile
 
 ```python
 from ifox import profile
@@ -145,7 +161,7 @@ p = profile.create(
 print(p)                         # every setting, what pages see, and session history
 ```
 
-#### Load, change, delete
+##### Load, change, delete
 
 ```python
 p = profile.load("myprofile")    # a saved one
@@ -155,7 +171,7 @@ profile.delete("myprofile")      # the whole folder
 print(profile.names())           # every profile; "default" is built in
 ```
 
-#### Default profile
+##### Default profile
 
 Built in and always there, no `create` needed. Every use is a new random identity: device, Firefox version and canvas seed.
 It uses this computer's GPU, and nothing is kept after it closes.
@@ -169,28 +185,19 @@ with Browser(version="158", device="i5-1135g7-laptop") as b: ...   # fix any set
 print(profile.default())                                        # what one use of it looks like
 ```
 
-#### Select a profile by hand
+#### 2. In the browser: by hand, on the Profiles page
 
-1. In code: pass the profile's name to `Browser`.
+Open a window with `ifox-open`, then click the Profile button on the toolbar.
 
-   ```python
-   from ifox import Browser
+```
+ifox-open --name myprofile
+```
 
-   with Browser("myprofile") as b:         # a saved profile, by name
-       b.open("https://example.com/")
-       b.wait_closed()
-   ```
+<img src="docs/images/profiles-page.png" width="720" alt="The Profiles page: saved profiles on the left, the chosen profile's settings on the right">
 
-2. In the browser: open a window with `ifox-open`, then click the Profile button on the toolbar.
-
-   ```
-   ifox-open --name myprofile
-   ```
-
-   - The Profiles page opens in its own tab, with every saved profile on the left.
-   - Click a profile to see and edit its 13 settings, then press Run this profile.
-   - The window reloads with that profile, in the same place, with its own tabs.
-   - New profile and Delete profile are on the same page. The open profile can't be deleted.
+- Every saved profile is on the left. Click one to see and edit its 13 settings.
+- Run this profile reloads the window with it, in the same place, with its own tabs.
+- New profile and Delete profile are on the same page. The open profile can't be deleted.
 
 ## Scripting
 
