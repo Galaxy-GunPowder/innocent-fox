@@ -104,4 +104,4 @@ b = Browser("shop2", proxy="https://user-NAME-country-br:pass@gate.decodo.com:10
 ## By hand
 
 `ifox-open --name main --proxy-file decodo_proxy.txt` opens profile `main` for a person to use,
-clock set to the exit's timezone. A desktop shortcut can run the same command.
+clock set to the exit's timezone. `ifox-shortcut` (same options) puts an icon on the desktop that runs it.

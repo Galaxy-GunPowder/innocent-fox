@@ -19,6 +19,7 @@ Homepage = "https://github.com/Galaxy-GunPowder/innocent-fox"
 [project.scripts]
 ifox-open = "ifox.desktop:main_safe"
 ifox-install = "ifox.install:main"
+ifox-shortcut = "ifox.shortcut:main"
 
 [tool.setuptools]
 packages = ["ifox"]

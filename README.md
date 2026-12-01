@@ -4,7 +4,7 @@
 
 <h1>Innocent Fox</h1>
 
-<p>Scriptable anti-detect browser, built on Firefox.</p>
+<p>Fully scriptable, anti-detect, anti-tracking, fingerprint perfect browser, built on Firefox.</p>
 
 <p>
   <img src="https://img.shields.io/badge/Firefox-158_%7C_159_%7C_160-2f7f99?logo=firefoxbrowser&logoColor=white" alt="Firefox 158, 159 and 160">
@@ -14,29 +14,20 @@
   <img src="https://img.shields.io/badge/license-MPL_2.0-1d4e74" alt="MPL 2.0 license">
 </p>
 
+<p>
+  <a href="#introduction">Introduction</a> &nbsp;·&nbsp; <a href="#major-changes">Major changes</a> &nbsp;·&nbsp; <a href="#quick-start">Quick start</a><br>
+  <a href="#test-results">Test results</a> &nbsp;·&nbsp; <a href="#how-to-use">How to use</a> &nbsp;·&nbsp; <a href="#scripting">Scripting</a><br>
+  <a href="#build-it-yourself">Build it yourself</a> &nbsp;·&nbsp; <a href="#license">License</a> &nbsp;·&nbsp; <a href="#special-thanks">Special thanks</a>
+</p>
+
 </div>
 
 <br>
 
-# Introduction
+## Introduction
 
-Innocent Fox is an anti-detect, identity-safe, fully scriptable browser, built by changing Firefox 160's source code directly.
-Each profile can be Firefox 158, 159 or 160, identical to the official release in 7 fingerprint layers, from the TLS handshake to WebGL.
-
-**Design goals:** fully scriptable from Python, no automation traces, and every layer of an identity agrees.<br>
-**Changes:** 13 patches to Firefox's own source code.<br>
-**Test results:** 6/6 public bot checkers passed, and Firefox 158, 159 and 160 each show 0 differences from official. [All results](#test-results)
-
-# Contents
-
-- [Major changes](#major-changes)
-- [Quick start](#quick-start)
-- [Test results](#test-results)
-- [How to use](#how-to-use)
-- [Scripting](#scripting)
-- [Build it yourself](#build-it-yourself)
-- [License](#license)
-- [Special thanks](#special-thanks)
+Innocent Fox is an anti-detect, anti-tracking browser, fully scriptable or used by hand. It is built on Firefox 160 and emulates Firefox 158, 159 and 160 fingerprint-perfect.
+It passed identity tests on 6/6 public bot checkers, with 0 differences from official Firefox in 7 fingerprint layers.
 
 <br>
 
@@ -198,6 +189,18 @@ ifox-open --name myprofile
 - Every saved profile is on the left. Click one to see and edit its 13 settings.
 - Run this profile reloads the window with it, in the same place, with its own tabs.
 - New profile and Delete profile are on the same page. The open profile can't be deleted.
+
+##### Desktop shortcut
+
+Run this once in PowerShell. An Innocent Fox icon appears on the desktop; double-click it to browse.
+
+```
+ifox-shortcut
+```
+
+- It opens the profile `main`, made on first use. For another one: `ifox-shortcut --name myprofile`.
+- With a proxy: `ifox-shortcut --proxy-file C:\proxies\work.txt` (same file layout as `ifox-open`).
+- The browser downloads first if it isn't there yet (130 MB), so the first double-click starts at once.
 
 ## Scripting
 
