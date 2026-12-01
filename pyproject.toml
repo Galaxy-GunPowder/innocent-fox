@@ -25,4 +25,4 @@ ifox-shortcut = "ifox.shortcut:main"
 packages = ["ifox"]
 
 [tool.setuptools.package-data]
-ifox = ["*.json", "ui/*", "ui/adorea/*"]
+ifox = ["*.json", "act/*", "ui/*", "ui/adorea/*"]

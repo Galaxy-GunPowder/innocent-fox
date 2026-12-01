@@ -82,6 +82,10 @@ The browser ends with your script, however it ends: finished, error, Ctrl+C, win
 | `tab.find(sel)`, `wait(sel)`, `exists(sel)`, `text(sel)` | elements (`text` is the whole text); `wait` raises after `timeout` seconds if it never appears |
 | `tab.click(sel)`, `hover(sel)`, `type(sel, text)`, `press("Control+a")` | input like a person, through the OS input path |
 | `tab.upload(sel, paths)` | picks files for a file input, or the button that opens one; the file dialog answers at once and the page sees a normal choice |
+| `tab.fill(sel, value, speed=None, suggest=True)` | clicks in, clears, types at the profile's speed. When suggestions show as it types (an address, a city, a school), takes the row that matches and checks it stuck. Half a value works and accents don't matter: "Hue" picks "Huế, Vietnam"; of rows that match equally, the site's top one; a date field gets its digits in the order it paints them. Gives back `matched`, `value_after`, `picked`, `options`, `note` |
+| `tab.choose(sel, value)` | a native `<select>` by keyboard; a custom dropdown by opening it, typing a filter when the list is long, and clicking the row. Other words for the same answer after a `\|`. Same answer as `fill` |
+| `tab.value(sel)` | the value as a person reads it: a select's option text, a radio group's label, a custom dropdown's choice |
+| `tab.turn(acts, keep_going=False)` | many actions in one call: `[{"verb": "fill", "sel": "#city", "value": "Hue"}, {"verb": "click", "sel": "#next"}]`. The browser runs them one after another with no round trip between; a failed one stops the rest. Gives back `done` and one result per action |
 | `tab.frame("iframe#pay")` | the same calls inside an iframe, cross-site too |
 | `tab.js("return document.title")` | run JS in a private sandbox the page can't see |
 | `tab.check()` | what the page sees next to the profile, value by value; `.ok` is False on any difference |

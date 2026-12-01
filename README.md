@@ -351,6 +351,10 @@ tab.type("#bio", text, paste=True)                         # Control+V; your cli
 | `tab.click(sel)` | moves the mouse there like a hand, then clicks |
 | `tab.type(sel, text)` | clicks the field, then types the text key by key; `speed=`, `mistakes=`, `paste=` |
 | `tab.press("Enter")` | presses a key or keys together, such as `"Control+a"` |
+| `tab.fill(sel, value)` | clicks in, clears, types; picks the matching suggestion when the field shows some; half a value works, "Hue" picks "Huế" (next release) |
+| `tab.choose(sel, value)` | picks a value in a dropdown, native or custom; `"United States\|USA"` gives other words for it (next release) |
+| `tab.value(sel)` | what a field holds now, as a person reads it (next release) |
+| `tab.turn(acts)` | a whole list of actions in one call, run by the browser one after another (next release) |
 | `tab.hover(sel)` | moves the mouse over it without clicking |
 | `tab.upload(sel, "C:\cv.pdf")` | chooses a file for a file button, as a person picks one (next release) |
 | `tab.wait(sel)` | waits until it is on the page |
