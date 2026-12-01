@@ -24,4 +24,4 @@ ifox-install = "ifox.install:main"
 packages = ["ifox"]
 
 [tool.setuptools.package-data]
-ifox = ["*.json"]
+ifox = ["*.json", "ui/*", "ui/adorea/*"]

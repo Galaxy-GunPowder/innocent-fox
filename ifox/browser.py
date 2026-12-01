@@ -18,6 +18,7 @@ import random
 import shutil
 import subprocess
 import threading
+import traceback
 import time
 import weakref
 from pathlib import Path
@@ -35,7 +36,9 @@ from .winjob import Job
 # Where the browser and the saved profiles live: the env vars if set, else the
 # dev build on the build machine, else %LOCALAPPDATA%, downloaded there on first use.
 _DEV = Path(r"D:\ifox\obj\dist\bin\firefox.exe")
-BROWSER = Path(os.environ.get("IFOX_BROWSER") or (_DEV if _DEV.exists() else INSTALLED))
+# The dev build only when it is complete: a stopped build leaves firefox.exe without xul.dll.
+BROWSER = Path(os.environ.get("IFOX_BROWSER") or
+               (_DEV if (_DEV.parent / "xul.dll").exists() else INSTALLED))
 PROFILES = pf.ROOT
 
 # Upload: for one file dialog, the browser's file picker is one that answers with the given
@@ -117,6 +120,9 @@ QUIET = {
     "browser.aboutwelcome.enabled": False,
     "browser.startup.homepage_override.mstone": "ignore",
     "browser.startup.page": 0,
+    # Firefox's own profile switcher starts plain Firefox profiles itself, outside the launcher:
+    # no fingerprint, no proxy, the real IP. Innocent Fox's Profile button replaces it.
+    "browser.profiles.enabled": False,
     "datareporting.policy.dataSubmissionEnabled": False,
     "toolkit.telemetry.reportingpolicy.firstRun": False,
     # Background calls no page can see. Stock Firefox makes 33 on an idle blank
@@ -231,7 +237,7 @@ def _close_all():
 
 class Browser:
     def __init__(self, profile=None, *, stock=False, hidden=False, front=True, headless=False,
-                 timeout=60, match_exit=True, binary=BROWSER, args=(), place=None, **settings):
+                 timeout=60, match_exit=True, binary=BROWSER, args=(), place=None, restore=False, **settings):
         """profile: a saved profile's name or a profile.Profile; None or "default" =
             the built-in default (random device and seed every use, real GPU, deleted on close).
         settings: any of profile.DEFAULTS (proxy, timezone, langs, device, cores, ...).
@@ -240,12 +246,17 @@ class Browser:
 
         Run options (never saved):
         stock: no fingerprint changes at all, exactly Firefox 160 on this machine.
-        hidden: window on a hidden desktop. headless: no window at all.
+        hidden: the window opens on a desktop of its own (ifox_hidden), so it never
+            shows and can never take the foreground; Firefox is told it is raised and
+            uncovered. The GPU is not available there (measured 2026-11-26: no WebGL,
+            WebRender (Software)), so it is for local work such as the replay lab,
+            never for real sites. headless: no window at all.
         front: act as the front window even when covered (for driving). A browser
             a person uses by hand passes False and keeps stock focus behaviour.
         match_exit: with a proxy, ask where traffic leaves (through the proxy, no
             page opened). b.exit holds the answer (ip, country, city, timezone).
         args: extra command-line flags.
+        restore: reopen the tabs this profile had open when it last closed (use by hand).
 
         The browser ends with this Python process, however it ends."""
         if Path(binary) == INSTALLED:
@@ -270,6 +281,7 @@ class Browser:
         else:
             raise TypeError("profile is a name, a profile.Profile, or None")
         self.profile, self.folder, self._closed = p, p.folder, False
+        self.restore = restore
         self.stock = stock
         self.folder.mkdir(parents=True, exist_ok=True)
         s = p.settings
@@ -290,13 +302,17 @@ class Browser:
         self.typist = human.Typist(p.fingerprint.seed)      # this profile's typing, the same every run
         fingerprint = None if stock else p.fingerprint
         page = versions.merge(fp.prefs(fingerprint, hidden) if fingerprint else {}, shown)
-        all_prefs = {**QUIET, **PERF, **(FRONT if front else {}), **page,
+        all_prefs = {**QUIET, **({"browser.startup.page": 3} if restore else {}),
+                     **PERF, **(FRONT if front else {}), **page,
                      **(proxy_prefs(proxy) if proxy else {}), **s["prefs"]}
         # Rewritten on every start, so a pref changed in the code reaches old profiles too.
         (self.folder / "user.js").write_text(_user_js(all_prefs), encoding="utf-8")
 
         self._ids = itertools.count(1)
         self._waiting = {}
+        # Called with (name, data) for messages the browser sends unasked, on the reading
+        # thread: it must return quickly (hand the work to another thread).
+        self.on_event = None
         self._lock = threading.Lock()
         self._mouse = None
         self.rng = random.Random()
@@ -306,7 +322,8 @@ class Browser:
         # browser quits, instead of handing off to a second process and exiting.
         self.binary = Path(binary)
         self.proc = self.job.start([str(binary), "-wait-for-browser", "-no-remote", "-profile", str(self.folder),
-                                    "-ifox-pipe", self.pipe.name, *(["-headless"] if headless else []), *args])
+                                    "-ifox-pipe", self.pipe.name, *(["-headless"] if headless else []), *args],
+                                   desktop="ifox_hidden" if hidden else None)
         _open.add(self)
         try:
             self._start(proxy, match_exit and not stock, timeout)
@@ -350,7 +367,9 @@ class Browser:
         })
         self.version = hello["version"]
         self.tab = Tab(self, hello["tab"])
-        self._fresh = True  # the start tab is still blank and unused
+        # The start tab is still blank and unused. With restore, Firefox replaces it with the
+        # profile's last tabs (or a chrome:// blank tab), so open() uses a new tab instead.
+        self._fresh = not self.restore
 
     # Plumbing
 
@@ -364,6 +383,13 @@ class Browser:
             *lines, buf = buf.split(b"\n")
             for line in lines:
                 msg = json.loads(line)
+                if "event" in msg:          # sent by the browser itself, e.g. a sidebar button
+                    if self.on_event:
+                        try:
+                            self.on_event(msg["event"], msg.get("data"))
+                        except Exception:
+                            traceback.print_exc()
+                    continue
                 slot = self._waiting.pop(msg.get("id"), None)
                 if slot:
                     slot[1].append(msg)

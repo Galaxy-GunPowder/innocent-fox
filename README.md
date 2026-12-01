@@ -169,6 +169,29 @@ with Browser(version="158", device="i5-1135g7-laptop") as b: ...   # fix any set
 print(profile.default())                                        # what one use of it looks like
 ```
 
+#### Select a profile by hand
+
+1. In code: pass the profile's name to `Browser`.
+
+   ```python
+   from ifox import Browser
+
+   with Browser("myprofile") as b:         # a saved profile, by name
+       b.open("https://example.com/")
+       b.wait_closed()
+   ```
+
+2. In the browser: open a window with `ifox-open`, then click the Profile button on the toolbar.
+
+   ```
+   ifox-open --name myprofile
+   ```
+
+   - The Profiles page opens in its own tab, with every saved profile on the left.
+   - Click a profile to see and edit its 13 settings, then press Run this profile.
+   - The window reloads with that profile, in the same place, with its own tabs.
+   - New profile and Delete profile are on the same page. The open profile can't be deleted.
+
 ## Scripting
 
 A script is a Python file. Each line does one thing a person would do: open a page, click, type, read.

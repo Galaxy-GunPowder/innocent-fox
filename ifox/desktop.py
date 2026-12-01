@@ -6,19 +6,26 @@
 --proxy-file takes either a proxy URL on its first line, or the layout
 "host port" / user / password on three lines (sent as https).
 The login reaches the browser over the private pipe only; it is never written to the profile.
-Stays running until the window is closed. Errors open a message box.
+
+The window has a Profile button: running another profile from its sidebar
+reloads the window with that profile, in the same place, with that profile's
+own tabs. Stays running until the window is closed. Errors open a message box.
 """
 import argparse
 import ctypes
+import queue
 import time
 import traceback
 from pathlib import Path
 
 from . import fingerprint as fp
+from . import profile as pf
+from . import sidebar
 from .browser import PROFILES, Browser
 from .network import Proxy, parse
 
 LOG = PROFILES.parent / "desktop.log"
+PROFILES_PANEL = "ifox-profiles"
 
 
 def proxy_from_file(path):
@@ -27,6 +34,112 @@ def proxy_from_file(path):
         return parse(lines[0])
     host, port = lines[0].split()
     return Proxy("https", host, int(port), lines[1], lines[2])
+
+
+class Desk:
+    """One window at a time; the sidebar's Run closes it and opens the next profile's."""
+
+    def __init__(self, a, proxy):
+        self.a, self.proxy = a, proxy
+        self.events = queue.Queue()
+        self.error = ""
+        self.kept = None                     # Adorea's session storage (its sign-in), memory only
+
+    def on_event(self, name, data):          # reading thread: hand over only
+        data = data or {}
+        if name == "adorea" and data.get("do") == "keep":
+            self.kept = data.get("value")    # handed back to the next window, never written to disk
+            return
+        self.events.put((name, data))
+
+    def open(self, name, first, show, window):
+        if window and name != pf.DEFAULT and pf.exists(name):
+            sidebar.place_window(pf.load(name).folder, window)
+        run = dict(front=False, timeout=90, restore=name != pf.DEFAULT)
+        if first:
+            # Only what was asked for: any setting given makes a run-only copy of a saved profile.
+            run.update({k: v for k, v in (("place", self.a.place), ("device", self.a.device)) if v})
+            if self.proxy:
+                run["proxy"] = self.proxy       # this run only, as before
+        b = Browser(name, **run)
+        b.on_event = self.on_event
+        sidebar.install(b, show=show, kept=self.kept)
+        return b
+
+    def serve(self, b):
+        """Answer the panels until the window closes (None) or a profile is to run next."""
+        while b._reading.is_alive():
+            try:
+                panel, msg = self.events.get(timeout=0.25)
+            except queue.Empty:
+                continue
+            try:
+                req = self.answer(b, panel, msg)
+            except Exception as e:                       # a bad setting, a name taken...
+                target = PROFILES_PANEL if panel == "profiles" else "adorea"
+                state = sidebar.profiles_state(b, error=str(e)) if panel == "profiles" else {"error": str(e)}
+                sidebar.push(b, target, state)
+                continue
+            if req:
+                return req
+        return None
+
+    def answer(self, b, panel, msg):
+        do = msg.get("do")
+        if panel == "profiles" and do == "state":
+            sidebar.push(b, PROFILES_PANEL, sidebar.profiles_state(b, error=self.error))
+            self.error = ""
+        elif panel == "profiles" and do == "new":
+            pf.create(msg["name"])
+            sidebar.push(b, PROFILES_PANEL, sidebar.profiles_state(b, select=msg["name"]))
+        elif panel == "profiles" and do == "delete":
+            if msg["name"] == b.profile.name:            # the page offers it only for closed profiles
+                raise pf.ProfileError(f"{msg['name']} is open; run another profile first")
+            pf.delete(msg["name"])
+            sidebar.push(b, PROFILES_PANEL, sidebar.profiles_state(b, select=b.profile.name))
+        elif panel == "profiles" and do == "run":
+            name = msg["name"]
+            sidebar.save_changes(name, msg.get("changes") or {})
+            sidebar.push(b, PROFILES_PANEL, sidebar.profiles_state(b, busy=f"Opening {name}"))
+            return {"name": name, "wipe": bool(msg.get("wipe")) and name != pf.DEFAULT}
+        elif panel == "adorea" and do in ("load", "install"):
+            sidebar.push(b, "adorea", {"busy": "Installing Adorea"})
+            sidebar.load_pack(msg["path"]) if do == "load" else sidebar.download_pack()
+            sidebar.push(b, "adorea", {"busy": "Pack loaded. Starting Adorea"})
+            return {"name": b.profile.name, "wipe": False, "show": "adorea"}
+        return None
+
+    def run(self):
+        a = self.a
+        name, first, show, window, last = a.name, True, "", None, None
+        while name:
+            try:
+                b = self.b = self.open(name, first, show, window)
+            except Exception as e:
+                if last and last != name:            # back to the profile that was open
+                    self.error = f"{name} did not open: {e}"
+                    name, show = last, PROFILES_PANEL
+                    continue
+                raise
+            if first and a.url != "about:blank":
+                b.open(a.url)
+            if b.profile.settings.get("proxy"):
+                info = b.exit or {}
+                LOG.write_text(f"{time.ctime()}: {b.profile.name}, exit {info.get('country')} "
+                               f"{info.get('city')} {info.get('timezone')}\n")
+            first = False
+            req = self.serve(b)
+            if req is None:                          # the person closed the window
+                b.close()
+                return
+            window = sidebar.window_of(b)
+            show = req.get("show") or PROFILES_PANEL
+            sidebar.close_tabs(b, PROFILES_PANEL)
+            last = b.profile.name
+            b.close()
+            if req["wipe"]:
+                pf.load(req["name"]).wipe_history()
+            name = req["name"]
 
 
 def main():
@@ -38,19 +151,8 @@ def main():
     ap.add_argument("--proxy-file", help="file holding the proxy (see above)")
     ap.add_argument("--url", default="about:blank")
     a = ap.parse_args()
-
     proxy = proxy_from_file(a.proxy_file) if a.proxy_file else (parse(a.proxy) if a.proxy else None)
-    b = Browser(a.name, place=a.place, device=a.device, proxy=proxy, front=False, timeout=90)
-    try:
-        tab = b.tab
-        if proxy:
-            info = b.exit or {}          # Browser already set the clock to the exit's
-            LOG.write_text(f"{time.ctime()}: {a.name} via {proxy.scheme}://{proxy.host}:{proxy.port}, "
-                           f"exit {info.get('country')} {info.get('city')} {info.get('timezone')}\n")
-        tab.goto(a.url)
-        b.wait_closed()    # until the person closes the window
-    finally:
-        b.close()
+    Desk(a, proxy).run()
 
 
 def main_safe():

@@ -27,7 +27,83 @@ diff --git a/widget/windows/nsWindow.cpp b/widget/windows/nsWindow.cpp
  #include "mozilla/StaticPrefs_layout.h"
  #include "mozilla/StaticPrefs_ui.h"
  #include "mozilla/StaticPrefs_widget.h"
-@@ -1756,8 +1757,16 @@
+@@ -1631,6 +1632,49 @@
+  *
+  **************************************************************/
+ 
++// Innocent Fox: with ifox.window.noActivate, true while the window in front is
++// not one of ours, or there is none (mid-switch). Windows lets a new process
++// take the foreground once, with its first call that activates a window; our
++// windows never make that call while another program is in front.
++static bool IfoxKeepBehind() {
++  if (!StaticPrefs::ifox_window_noActivate()) {
++    return false;
++  }
++  HWND fgWnd = ::GetForegroundWindow();
++  DWORD pid = 0;
++  if (fgWnd) {
++    ::GetWindowThreadProcessId(fgWnd, &pid);
++  }
++  return !fgWnd || pid != ::GetCurrentProcessId();
++}
++
++// Innocent Fox: ::ShowWindow(aCmd) without activating the window. Measured
++// 2026-11-26 with a plain Win32 window and a fresh process each time:
++//  - SW_MAXIMIZE / SW_SHOWMAXIMIZED took the foreground; with WS_EX_NOACTIVATE
++//    set they did not.
++//  - Out of a minimized window, SW_RESTORE and SW_MAXIMIZE took it even with
++//    WS_EX_NOACTIVATE; SW_SHOWNOACTIVATE restored it without.
++// So a minimized window comes back with SW_SHOWNOACTIVATE first. WS_EX_APPWINDOW
++// keeps the taskbar button a first show would otherwise skip.
++static void IfoxShowWindowBehind(HWND aWnd, int aCmd) {
++  if (::IsIconic(aWnd)) {
++    ::ShowWindow(aWnd, SW_SHOWNOACTIVATE);
++    if (aCmd == SW_RESTORE || aCmd == SW_SHOWNORMAL) {
++      return;
++    }
++  } else if (aCmd == SW_RESTORE && !::IsZoomed(aWnd)) {
++    return;
++  }
++  LONG_PTR const exStyle = ::GetWindowLongPtrW(aWnd, GWL_EXSTYLE);
++  LONG_PTR extra = WS_EX_NOACTIVATE;
++  if (!::IsWindowVisible(aWnd) && !::GetWindow(aWnd, GW_OWNER)) {
++    extra |= WS_EX_APPWINDOW;
++  }
++  ::SetWindowLongPtrW(aWnd, GWL_EXSTYLE, exStyle | extra);
++  ::ShowWindow(aWnd, aCmd);
++  ::SetWindowLongPtrW(aWnd, GWL_EXSTYLE, exStyle);
++}
++
+ void nsWindow::Show(bool aState) {
+   if (aState && mIsShowingPreXULSkeletonUI) {
+     // The first time we decide to actually show the window is when we decide
+@@ -1742,13 +1786,22 @@
+ 
+         switch (mFrameState->GetSizeMode()) {
+           case nsSizeMode_Fullscreen:
+-            ::ShowWindow(mWnd, SW_SHOW);
++            if (IfoxKeepBehind()) {
++              IfoxShowWindowBehind(mWnd, SW_SHOW);
++            } else {
++              ::ShowWindow(mWnd, SW_SHOW);
++            }
+             break;
+           case nsSizeMode_Maximized:
+-            ::ShowWindow(mWnd, SW_SHOWMAXIMIZED);
++            if (IfoxKeepBehind()) {
++              IfoxShowWindowBehind(mWnd, SW_SHOWMAXIMIZED);
++            } else {
++              ::ShowWindow(mWnd, SW_SHOWMAXIMIZED);
++            }
+             break;
+           case nsSizeMode_Minimized:
+-            ::ShowWindow(mWnd, SW_SHOWMINIMIZED);
++            ::ShowWindow(mWnd, IfoxKeepBehind() ? SW_SHOWMINNOACTIVE
++                                                : SW_SHOWMINIMIZED);
+             break;
+           default:
+             if (CanTakeFocus() &&
+@@ -1756,8 +1809,16 @@
                ::ShowWindow(mWnd, SW_SHOWNORMAL);
              } else {
                ::ShowWindow(mWnd, SW_SHOWNOACTIVATE);
@@ -46,7 +122,7 @@ diff --git a/widget/windows/nsWindow.cpp b/widget/windows/nsWindow.cpp
                  (void)GetAttention(2);
                }
              }
-@@ -1814,6 +1823,12 @@
+@@ -1814,6 +1875,12 @@
          } else {
            if (mWindowType == WindowType::Dialog && !CanTakeFocus())
              flags |= SWP_NOACTIVATE;
@@ -59,34 +135,81 @@ diff --git a/widget/windows/nsWindow.cpp b/widget/windows/nsWindow.cpp
  
            ::SetWindowPos(mWnd, HWND_TOP, 0, 0, 0, 0, flags);
          }
-@@ -2460,6 +2475,19 @@
+@@ -2459,6 +2526,12 @@
+ 
  void nsWindow::SetFocus(Raise aRaise, mozilla::dom::CallerType aCallerType) {
    if (!mWnd) {
-     return;
++    return;
 +  }
 +  // Innocent Fox: with another program in front, leave Windows focus alone;
 +  // ::SetFocus would activate this window and take the foreground from it.
 +  // Firefox's own focus (focusmanager.testmode) is handled by the caller.
-+  if (StaticPrefs::ifox_window_noActivate()) {
-+    HWND fgWnd = ::GetForegroundWindow();
-+    DWORD pid = 0;
-+    if (fgWnd) {
-+      ::GetWindowThreadProcessId(fgWnd, &pid);
-+    }
-+    if (fgWnd && pid != ::GetCurrentProcessId()) {
-+      return;
-+    }
++  if (IfoxKeepBehind()) {
+     return;
    }
  #ifdef WINSTATE_DEBUG_OUTPUT
-   if (mWnd == WinUtils::GetTopLevelHWND(mWnd)) {
-@@ -8017,6 +8045,10 @@
-   if (pid == ::GetCurrentProcessId()) {
-     return true;
-   }
-+  // Innocent Fox: another program is in front; leave it there.
+@@ -8005,6 +8078,10 @@
+ // Determine if it would be ok to activate a window, taking focus.
+ // We want to avoid stealing focus from another app (bug 225305).
+ bool nsWindow::CanTakeFocus() {
++  // Innocent Fox: only while a window of ours is already in front.
 +  if (StaticPrefs::ifox_window_noActivate()) {
-+    return false;
++    return !IfoxKeepBehind();
 +  }
+   HWND fgWnd = ::GetForegroundWindow();
+   if (!fgWnd) {
+     // There is no foreground window, so don't worry about stealing focus.
+@@ -8939,17 +9016,27 @@
+ static void ShowWindowWithMode(HWND aWnd, nsSizeMode aMode) {
+   // This will likely cause a callback to
+   // nsWindow::FrameState::{OnFrameChanging() and OnFrameChanged()}
++  // Innocent Fox: the same size changes, without taking the foreground.
++  bool const behind = IfoxKeepBehind();
+   switch (aMode) {
+     case nsSizeMode_Fullscreen:
+-      ::ShowWindow(aWnd, SW_SHOW);
++      if (behind) {
++        IfoxShowWindowBehind(aWnd, SW_SHOW);
++      } else {
++        ::ShowWindow(aWnd, SW_SHOW);
++      }
+       break;
  
-   bool windowsVisible = false;
-   ::EnumWindows(EnumVisibleWindowsProc,
+     case nsSizeMode_Maximized:
+-      ::ShowWindow(aWnd, SW_MAXIMIZE);
++      if (behind) {
++        IfoxShowWindowBehind(aWnd, SW_MAXIMIZE);
++      } else {
++        ::ShowWindow(aWnd, SW_MAXIMIZE);
++      }
+       break;
+ 
+     case nsSizeMode_Minimized:
+-      ::ShowWindow(aWnd, SW_MINIMIZE);
++      ::ShowWindow(aWnd, behind ? SW_SHOWMINNOACTIVE : SW_MINIMIZE);
+       break;
+ 
+     default:
+@@ -8958,7 +9045,11 @@
+       // of the screen and then minimizing would cause Windows to forget our
+       // window's correct restored position/size.
+       if (GetCurrentShowCmd(aWnd) != SW_SHOWNORMAL) {
+-        ::ShowWindow(aWnd, SW_RESTORE);
++        if (behind) {
++          IfoxShowWindowBehind(aWnd, SW_RESTORE);
++        } else {
++          ::ShowWindow(aWnd, SW_RESTORE);
++        }
+       }
+   }
+ }
+diff --git a/testing/profiles/profileserver/user.js b/testing/profiles/profileserver/user.js
+--- a/testing/profiles/profileserver/user.js
++++ b/testing/profiles/profileserver/user.js
+@@ -8,3 +8,6 @@
+ user_pref("dom.timeout.enable_budget_timer_throttling", false);
+ // Turn off update
+ user_pref("app.update.disabledForTesting", true);
++// Innocent Fox: the PGO training browser opens windows while the build runs;
++// they stay behind the program in use.
++user_pref("ifox.window.noActivate", true);

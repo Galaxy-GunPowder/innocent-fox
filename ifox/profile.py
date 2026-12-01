@@ -78,6 +78,28 @@ class ProfileError(RuntimeError):
     pass
 
 
+# What wipe_history keeps besides the settings: installed extensions, their settings and data.
+_EXTENSION_FILES = {
+    FILE, "extensions", "extensions.json", "extension-preferences.json", "extension-settings.json",
+    "addonStartup.json.lz4", "browser-extension-data", "storage-sync-v2.sqlite",
+    "storage-sync-v2.sqlite-wal", "storage-sync-v2.sqlite-shm",
+}
+# Each extension's internal address (its storage folder is named after it).
+_EXTENSION_PREFS = ('user_pref("extensions.webextensions.uuids"',
+                    'user_pref("extensions.webextensions.ExtensionStorageIDB.migrated.')
+
+
+def _wipe_storage_but_extensions(storage):
+    """Site storage goes; extensions' own storage (storage/default/moz-extension+++...) stays."""
+    for item in storage.iterdir():
+        if item.name == "default" and item.is_dir():
+            for site in item.iterdir():
+                if not site.name.startswith("moz-extension+++"):
+                    shutil.rmtree(site) if site.is_dir() else site.unlink()
+        else:
+            shutil.rmtree(item) if item.is_dir() else item.unlink()
+
+
 def _check(settings):
     bad = set(settings) - set(DEFAULTS)
     if bad:
@@ -302,13 +324,23 @@ class Profile:
     def wipe_history(self):
         """A fresh browser with the same settings and device: cookies, logins,
         history, cache, site storage and Firefox's own prefs all deleted.
+        Installed extensions stay, with their settings and stored data.
         Returns the profile, so print() shows the result."""
         self._not_default("wipe")
         if self.in_use():
             raise ProfileError(f"{self.name} is open in a browser; close it first")
+        prefs = self.folder / "prefs.js"
+        kept_prefs = [line for line in prefs.read_text(encoding="utf-8").splitlines()
+                      if line.startswith(_EXTENSION_PREFS)] if prefs.exists() else []
         for item in self.folder.iterdir():
-            if item.name != FILE:
-                shutil.rmtree(item) if item.is_dir() else item.unlink()
+            if item.name in _EXTENSION_FILES:
+                continue
+            if item.name == "storage" and item.is_dir():
+                _wipe_storage_but_extensions(item)
+                continue
+            shutil.rmtree(item) if item.is_dir() else item.unlink()
+        if kept_prefs:
+            prefs.write_text("\n".join(kept_prefs) + "\n", encoding="utf-8")
         return self
 
     def delete(self):

@@ -1,0 +1,225 @@
+:root {
+  --gap: 12px;
+  --radius: var(--border-radius-medium, 8px);
+  --line: var(--border-color, color-mix(in srgb, currentColor 18%, transparent));
+  --soft: var(--text-color-deemphasized, color-mix(in srgb, currentColor 65%, transparent));
+  --box: var(--background-color-box, color-mix(in srgb, currentColor 5%, transparent));
+  --accent: var(--color-accent-primary, AccentColor);
+}
+
+html { height: 100%; }
+
+body {
+  box-sizing: border-box;
+  min-height: 100%;
+  margin: 0;
+  padding: var(--gap);
+  font: message-box;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text-color, CanvasText);
+  background: var(--background-color-canvas, Canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* The Profiles tab: list on the left, the chosen profile on the right. */
+body.page {
+  display: block;
+  padding: 0;
+}
+main {
+  box-sizing: border-box;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  column-gap: 40px;
+  row-gap: 20px;
+  align-items: start;
+}
+main h1 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+main #error { grid-column: 1 / -1; }
+#detail { max-width: 620px; }
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Profile list */
+#list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+}
+.row:hover:not(:disabled) { background: var(--background-color-list-item-hover, var(--box)); }
+.row.selected {
+  border-color: var(--accent);
+  background: var(--box);
+}
+.row .text { flex: 1; min-width: 0; }
+.row .name {
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .about {
+  color: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .open { color: var(--accent); font-weight: 600; }
+
+.new {
+  display: flex;
+  gap: 6px;
+}
+.new input { flex: 1; min-width: 0; }
+
+/* Selected profile */
+#detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#detail .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: 36px;
+}
+#detail h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.exit { margin: -8px 0 0; color: var(--soft); }
+
+label.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+label.field input, label.field select {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--input-border-color, var(--line));
+  border-radius: var(--radius);
+  background: var(--input-background-color, var(--box));
+}
+label.field.changed input, label.field.changed select, label.field.changed textarea { border-color: var(--accent); }
+
+label.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+label.check input { margin: 3px 0 0; }
+
+.btn {
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--button-background-color, var(--box));
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: var(--button-background-color-hover, var(--box)); }
+.btn.primary {
+  border-color: transparent;
+  background: var(--button-background-color-primary, var(--accent));
+  color: var(--button-text-color-primary, white);
+  font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) { background: var(--button-background-color-primary-hover, var(--accent)); }
+.btn:disabled, .row:disabled { opacity: 0.55; cursor: default; }
+.wide { width: 100%; }
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+.confirm p { margin: 0; }
+.confirm.danger { border-color: var(--text-color-error, #e22850); }
+.btn.danger {
+  border-color: transparent;
+  background: #c50042;          /* fixed: the theme's error colour is a pale pink in dark mode */
+  color: white;
+  font-weight: 600;
+}
+.btn.danger-text { color: var(--text-color-error, #e22850); }
+.buttons { display: flex; gap: 8px; }
+.buttons .btn { flex: 1; }
+
+#error {
+  margin: 0;
+  color: var(--text-color-error, #e22850);
+}
+
+/* Setting groups */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.group h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  font-family: monospace;
+  resize: vertical;
+}
+.sees .seen {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+.sees .seen span:first-child { color: var(--soft); }
+.sees .seen span:last-child { overflow-wrap: anywhere; }

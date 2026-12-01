@@ -1,0 +1,7 @@
+body { gap: 14px; }
+.logo { width: 48px; height: 48px; border-radius: 10px; }
+h1 { margin: 0; font-size: 24px; font-weight: 600; }
+.lead { margin: 0; font-size: 16px; }
+ul { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+#status { margin: 0; }
+#status.error { color: var(--text-color-error, #e22850); }

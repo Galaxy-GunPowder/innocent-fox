@@ -45,6 +45,72 @@ def _check(ok):
     return ok
 
 
+_u32 = ctypes.WinDLL("user32", use_last_error=True)
+_u32.CreateDesktopW.restype = wintypes.HANDLE
+_u32.CreateDesktopW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p, wintypes.DWORD,
+                                wintypes.DWORD, ctypes.c_void_p)
+_DESKTOPS = {}             # name -> handle, held for the life of this process so the desktop stays
+
+
+class _StartupInfo(ctypes.Structure):
+    _fields_ = [("cb", wintypes.DWORD), ("lpReserved", wintypes.LPWSTR), ("lpDesktop", wintypes.LPWSTR),
+                ("lpTitle", wintypes.LPWSTR), ("dwX", wintypes.DWORD), ("dwY", wintypes.DWORD),
+                ("dwXSize", wintypes.DWORD), ("dwYSize", wintypes.DWORD), ("dwXCountChars", wintypes.DWORD),
+                ("dwYCountChars", wintypes.DWORD), ("dwFillAttribute", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD), ("wShowWindow", wintypes.WORD), ("cbReserved2", wintypes.WORD),
+                ("lpReserved2", ctypes.c_void_p), ("hStdInput", wintypes.HANDLE),
+                ("hStdOutput", wintypes.HANDLE), ("hStdError", wintypes.HANDLE)]
+
+
+class _ProcInfo(ctypes.Structure):
+    _fields_ = [("hProcess", wintypes.HANDLE), ("hThread", wintypes.HANDLE),
+                ("dwProcessId", wintypes.DWORD), ("dwThreadId", wintypes.DWORD)]
+
+
+_k32.CreateProcessW.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p,
+                                wintypes.BOOL, wintypes.DWORD, ctypes.c_void_p, wintypes.LPCWSTR,
+                                ctypes.POINTER(_StartupInfo), ctypes.POINTER(_ProcInfo))
+_k32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+_k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+_k32.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+
+
+class _Proc:
+    """The parts of Popen that Browser uses, for a process made with CreateProcessW."""
+
+    def __init__(self, pi):
+        self._handle, self.pid, self.returncode = pi.hProcess, pi.dwProcessId, None
+        _k32.CloseHandle(pi.hThread)
+
+    def poll(self):
+        if self.returncode is None:
+            code = wintypes.DWORD()
+            if _k32.GetExitCodeProcess(self._handle, ctypes.byref(code)) and code.value != 259:  # STILL_ACTIVE
+                self.returncode = code.value
+        return self.returncode
+
+    def wait(self, timeout=None):
+        if _k32.WaitForSingleObject(self._handle, 0xFFFFFFFF if timeout is None else int(timeout * 1000)) != 0:
+            raise subprocess.TimeoutExpired("browser", timeout)
+        return self.poll()
+
+    def kill(self):
+        _k32.TerminateProcess(self._handle, 1)
+
+
+def _start_on_desktop(cmd, name):
+    if name not in _DESKTOPS:
+        _DESKTOPS[name] = _check(_u32.CreateDesktopW(name, None, None, 0, 0x10000000, None))  # GENERIC_ALL
+    si = _StartupInfo()
+    si.cb = ctypes.sizeof(si)
+    si.lpDesktop = f"WinSta0\\{name}"
+    pi = _ProcInfo()
+    line = ctypes.create_unicode_buffer(subprocess.list2cmdline(cmd))
+    _check(_k32.CreateProcessW(None, line, None, None, False, CREATE_SUSPENDED, None, None,
+                               ctypes.byref(si), ctypes.byref(pi)))
+    return _Proc(pi)
+
+
 class Job:
     def __init__(self):
         self.handle = _check(_k32.CreateJobObjectW(None, None))
@@ -52,10 +118,20 @@ class Job:
         info.Basic.LimitFlags = _KILL_ON_JOB_CLOSE
         _check(_k32.SetInformationJobObject(self.handle, _EXTENDED_LIMITS, ctypes.byref(info), ctypes.sizeof(info)))
 
-    def start(self, cmd):
+    def start(self, cmd, desktop=None):
         """Popen(cmd) inside the job. Started paused and resumed only once it is in,
-        so not even its first child can escape."""
-        proc = subprocess.Popen(cmd, creationflags=CREATE_SUSPENDED)
+        so not even its first child can escape.
+
+        desktop: a name, to start the process on that Windows desktop (made if missing)
+        instead of the user's. Its windows, and its children's, can then never come in
+        front of the program in use: Windows only gives the foreground on the desktop
+        that has the input. Measured 2026-11-26: on the user's desktop the first window
+        took the foreground 1.8 s after launch even with a game in front and
+        SW_SHOWNOACTIVATE set (Firefox's launcher process hands off to a second process)."""
+        if desktop:
+            proc = _start_on_desktop(cmd, desktop)
+        else:
+            proc = subprocess.Popen(cmd, creationflags=CREATE_SUSPENDED)
         try:
             _check(_k32.AssignProcessToJobObject(self.handle, int(proc._handle)))
         except OSError:
