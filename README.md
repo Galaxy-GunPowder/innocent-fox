@@ -111,7 +111,7 @@ Run it yourself: `python tests/identity/compare.py 158.0.1 --assemble ours --run
 - Windows
   - A driven window never steals focus from your other programs, yet pages see it as in front
 - Adorea
-  - The A button on the toolbar opens [Adorea](#adorea-browser-automation-ai), an AI helper that fills in job applications
+  - The A button on the toolbar opens [Adorea](#adorea-browser-automation-ai), a browser automation AI
   - It comes with the browser: one copy serves every profile, and its data follows you between them
   - It runs only in windows you open by hand; scripted runs never load it
 
@@ -430,14 +430,15 @@ python scripts/build.py package         # make the release zip
 
 ## Adorea: browser automation AI
 
-Adorea is an AI helper that fills in job applications for you. It comes with Innocent Fox.
+Browser automation AI built on breakthrough technology. It turns your commands into browser actions, such as filling in forms and applications.
+It comes with Innocent Fox.
 
-<a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="720" alt="Adorea filling in a job application: links, work questions, written answers"></a>
+<a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="720" alt="Adorea filling in a long form: links, dropdowns, written answers"></a>
 
-<sub>Adorea filling in a full job application. [Watch the full demo (31 s)](https://adorea.lientertainment.site/static/adorea/demo.mp4).</sub>
+<sub>Adorea filling in a long form from one command. [Watch the full demo (31 s)](https://adorea.lientertainment.site/static/adorea/demo.mp4).</sub>
 
 - To open it, click the <img src="ifox/ui/adorea/a.png" width="16" alt="A"> button on the toolbar of a window you opened by hand.
-- It fills text, dropdowns, dates, files and written answers, for several jobs in tabs at once.
+- It fills text, dropdowns, dates, files and written answers, for several tasks in tabs at once.
 - It needs a sign-in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). It is closed source, apart from the browser.
 
 <br>
