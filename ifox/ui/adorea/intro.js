@@ -1,7 +1,7 @@
-// The "A" button's panel when the Adorea pack is not installed.
-// Install asks Python to download the pack only (not a browser) and install it;
-// Load sends a pack file the person has. Either way Python (ifox/sidebar.py)
-// installs it and reloads the window with Adorea in the sidebar.
+// The "A" button's panel when Adorea is not in yet.
+// Install asks Python to download the Adorea add-on only (not a browser);
+// Load sends an add-on file (.xpi) the person has. Either way Python (ifox/sidebar.py)
+// checks the stamp, installs it and reloads the window with Adorea in its own tab.
 "use strict";
 
 const { IfoxAgentFactory } = ChromeUtils.importESModule("resource://gre/modules/IfoxAgent.sys.mjs");

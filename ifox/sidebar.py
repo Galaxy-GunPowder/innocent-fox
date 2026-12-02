@@ -5,9 +5,15 @@ the two buttons do. Scripted Browser() runs never get it.
 Profile: a page in its own tab. Pick a profile, change its settings, run it
 (the window reloads with that profile), make a new one, wipe one's history.
 It is a tab, not a sidebar, so the page beside it keeps its full width.
-Adorea (the "A" button): a sidebar, since it works beside the job page. The
-Adorea pack's panel when the pack is installed, otherwise a short introduction
-with Load and Download.
+Adorea (the "A" button): Adorea's own tab once its add-on is in, otherwise a
+short introduction in the sidebar with Install and Load. The add-on is a normal
+Firefox add-on stamped with our key (privileged: it may use browser.ifox). It
+ships inside the browser download (addons/ beside firefox.exe); that copy, or a
+newer one downloaded or loaded, is kept in HOME/addons, and every window opened
+by hand runs that one file, whatever the profile. Its data (settings, profiles, résumés) is kept
+in HOME/addon-data, not in any profile, and its sign-in in memory only.
+(Firefox's own app-wide add-on folder is not used: release builds refuse add-ons
+placed there, a guard against software dropping add-ons in, and it stays on.)
 
 The pages are chrome:// pages registered while the browser runs (ui/setup.js):
 websites can't load or see them. A panel sends {"event": name, "data": ...}
@@ -15,6 +21,7 @@ over the agent pipe; Python answers by pushing new state into the page.
 Profiles live here in Python, so the browser never reads a profile file.
 """
 import json
+import os
 import shutil
 import zipfile
 from pathlib import Path
@@ -22,13 +29,18 @@ from pathlib import Path
 from . import fingerprint as fp
 from . import profile as pf
 from . import versions
+from .browser import HAND_ADDONS
 from .install import HOME
 from .network import parse
 
 UI = Path(__file__).with_name("ui")
-PACKS = HOME / "packs"
-# The Adorea pack alone (a .zip), never a second browser. Not served yet.
-ADOREA_PACK_URL = "https://adorea.lientertainment.site/pack/adorea.zip"
+ADOREA_ID = "adorea@lientertainment.site"
+ADDONS = HAND_ADDONS
+ADOREA = ADDONS / f"{ADOREA_ID}.xpi"
+ADDON_DATA = HOME / "addon-data"
+# The Adorea add-on alone, never a second browser. /static/ passes our edge without its check.
+ADOREA_URL = os.environ.get("IFOX_ADOREA_URL",
+                            "https://adorea.lientertainment.site/static/adorea/download/adorea.xpi")
 
 # Our pages, in the sidebar or in tabs (chrome:// tabs run in this process).
 PAGES = """
@@ -74,31 +86,76 @@ return {
 
 # Panels
 
-def adorea_panel():
-    """The Adorea pack's panel if installed, else the introduction."""
-    pack = PACKS / "adorea"
-    spec = pack / "pack.json"
-    if spec.exists():
-        info = json.loads(spec.read_text(encoding="utf-8"))
-        return {"id": "adorea", "label": "Adorea", "heading": "Adorea", "tooltip": "Adorea",
-                "folder": pack.as_uri() + "/", "page": info["page"], "icon": info["icon"],
-                "bare": bool(info.get("bare")), "tab": bool(info.get("tab"))}
-    return {"id": "adorea", "label": "Adorea", "heading": "Adorea", "tooltip": "Adorea: fills job applications for you",
-            "folder": (UI / "adorea").as_uri() + "/", "page": "intro.html", "icon": "a.png"}
+def adorea_panel(addon=None):
+    """Adorea's own tab if it runs in this window (addon = start_adorea's answer), else the
+    introduction in the sidebar."""
+    intro = {"id": "adorea", "label": "Adorea", "heading": "Adorea", "tooltip": "Adorea: fills job applications for you",
+             "folder": (UI / "adorea").as_uri() + "/", "page": "intro.html", "icon": "a.png"}
+    if addon and addon.get("ok"):
+        return {**intro, "tooltip": "Adorea", "tab": True, "url": f"moz-extension://{addon['host']}/sidepanel.html"}
+    return intro
 
 
-def panels():
+def panels(addon=None):
     return [
         {"id": "ifox-profiles", "label": "Profile", "heading": "Profiles", "tooltip": "Profiles: run another profile, change settings",
          "folder": UI.as_uri() + "/", "page": "profiles.html", "icon": "icon.svg", "tab": True},
-        adorea_panel(),
+        adorea_panel(addon),
     ]
 
 
-# A pack's start hook: its module's start(kept), once its folder is registered.
+# What a file is, without installing it: the id, the version, and whose stamp it carries.
+CHECK = """
+const { AddonManager } = win.ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+const { FileUtils } = win.ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+const errs = Object.fromEntries(Object.entries(AddonManager).filter(([k]) => k.startsWith("ERROR_")).map(([k, v]) => [v, k]));
+const inst = await AddonManager.getInstallForFile(new FileUtils.File(args[0]));
+if (!inst || inst.state === AddonManager.STATE_DOWNLOAD_FAILED) return { ok: false, error: errs[inst?.error] || "unreadable" };
+const a = inst.addon;
+const out = { ok: true, id: a?.id, version: a?.version, privileged: a?.signedState === AddonManager.SIGNEDSTATE_PRIVILEGED };
+inst.cancel();
+return out;
+"""
+
+# Adorea in this window, from the one kept file: put in when this profile lacks it or has another
+# version, switched on (a scripted run turns it off), its sign-in handed back. Refused unless stamped
+# by us, before anything is installed.
 START = """
-const B = win.ChromeUtils.importESModule(args[0]);
-return await B.start(args[1]);
+const { AddonManager } = win.ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+const { FileUtils } = win.ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+const [path, id, session] = args;
+const errs = Object.fromEntries(Object.entries(AddonManager).filter(([k]) => k.startsWith("ERROR_")).map(([k, v]) => [v, k]));
+if (session) win.ChromeUtils.importESModule("resource://gre/modules/ifox/store.sys.mjs").store.restore(id, session);
+let a = await AddonManager.getAddonByID(id);
+const inst = await AddonManager.getInstallForFile(new FileUtils.File(path));
+if (!inst || inst.state === AddonManager.STATE_DOWNLOAD_FAILED) return { ok: false, error: errs[inst?.error] || "unreadable" };
+if (inst.addon?.id !== id || inst.addon.signedState !== AddonManager.SIGNEDSTATE_PRIVILEGED) {
+  inst.cancel();
+  return { ok: false, error: "the kept file is not Adorea stamped by Innocent Fox" };
+}
+if (a && a.version === inst.addon.version && a.isPrivileged) {
+  inst.cancel();
+} else {
+  try { await inst.install(); } catch (e) {}
+  if (inst.state !== AddonManager.STATE_INSTALLED) return { ok: false, error: errs[inst.error] || `state ${inst.state}` };
+  a = await AddonManager.getAddonByID(id);
+}
+if (!a.isActive) await a.enable();
+for (let i = 0; i < 50 && !win.WebExtensionPolicy.getByID(id); i++) await new Promise(r => win.setTimeout(r, 100));
+const p = win.WebExtensionPolicy.getByID(id);
+return { ok: !!p, id, version: a.version, privileged: a.isPrivileged, host: p?.mozExtensionHostname };
+"""
+
+# Fetches the add-on through the browser itself (its own connection, as a person's download is).
+FETCH = """
+const [url, path] = args;
+let r;
+try { r = await win.fetch(url, { cache: "no-store", credentials: "omit" }); }
+catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+if (!r.ok) return { ok: false, status: r.status };
+const bytes = new Uint8Array(await r.arrayBuffer());
+await win.IOUtils.write(path, bytes);
+return { ok: true, size: bytes.length };
 """
 
 
@@ -106,18 +163,45 @@ return await B.start(args[1]);
 WELCOME = "chrome://ifox-profiles/content/welcome.html"
 
 
-def install(b, show="", kept=None, welcome=False):
+def bundled(binary):
+    """The Adorea copy shipped inside the browser download, beside firefox.exe."""
+    return Path(binary).parent / "addons" / f"{ADOREA_ID}.xpi"
+
+
+def _version(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            return tuple(int(x) for x in json.loads(z.read("manifest.json"))["version"].split("."))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return ()
+
+
+def take_bundled(binary):
+    """The copy shipped with the browser becomes the kept one when none is kept or it is newer.
+    A newer copy installed from the site or loaded by hand stays. START still checks the stamp."""
+    src = bundled(binary)
+    if not src.is_file() or _version(src) <= _version(ADOREA):
+        return False
+    ADDONS.mkdir(parents=True, exist_ok=True)
+    tmp = ADDONS / "adorea.bundled"
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, ADOREA)
+    return True
+
+
+def install(b, show="", welcome=False, session=None):
     """Add the buttons and panels to browser b; show = a panel id to open now.
-    kept = what the Adorea pack asked to keep from the last window (its sign-in), if any.
-    welcome = open the welcome page in front (every launch by hand)."""
-    placed = b.call("chrome", code=(UI / "setup.js").read_text(encoding="utf-8"),
-                    args=[panels(), show, WELCOME if welcome else ""])
-    spec = PACKS / "adorea" / "pack.json"
-    if spec.exists():
-        start = json.loads(spec.read_text(encoding="utf-8")).get("start")
-        if start:
-            b.call("chrome", code=START, args=[start, kept])
-    return placed
+    Adorea comes first, from the one kept file (START): the copy shipped with the browser, or a
+    newer one downloaded or loaded. session = its sign-in from the last window, handed back
+    (memory only). welcome = open the welcome page in front (every launch by hand)."""
+    addon = None
+    take_bundled(b.binary)
+    if ADOREA.exists():
+        addon = b.call("chrome", code=START, args=[str(ADOREA), ADOREA_ID, session], _wait=120)
+        if not addon.get("ok"):
+            addon = None                                # the intro, with Install, stays on the A button
+    return b.call("chrome", code=(UI / "setup.js").read_text(encoding="utf-8"),
+                  args=[panels(addon), show, WELCOME if welcome else ""])
 
 
 def push(b, panel_id, state):
@@ -308,47 +392,58 @@ def save_changes(name, changes):
     p.update(**settings_from_form(p, changes))
 
 
-# Adorea pack
+# Adorea add-on
 
-def download_pack():
-    """Fetch the Adorea pack from our server and install it (load_pack)."""
-    import tempfile
-    import urllib.error
-    import urllib.request
+def _take(b, tmp):
+    """Check a downloaded or chosen file and keep it as THE Adorea copy. It must be Adorea, carry a
+    stamp, and be privileged: stamped by us, not merely by Mozilla. Nothing is installed here: the
+    window reopens and runs it from the kept file (START), as every window by hand does."""
     try:
-        with urllib.request.urlopen(ADOREA_PACK_URL, timeout=60) as r:
-            data = r.read()
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            raise ValueError("The Adorea download isn't available yet; load a pack file instead") from None
-        raise ValueError(f"Adorea download failed: the server answered {e.code}") from None
-    except OSError as e:
-        raise ValueError(f"Adorea download failed: {e}") from None
-    if not data.startswith(b"PK"):       # a web page (the site answers unknown paths), not a pack
-        raise ValueError("The Adorea download isn't available yet; load a pack file instead")
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "adorea.zip"
-        path.write_bytes(data)
-        return load_pack(path)
+        with zipfile.ZipFile(tmp) as z:
+            names = set(z.namelist())
+            gecko = json.loads(z.read("manifest.json")).get("browser_specific_settings", {}).get("gecko", {})
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        raise ValueError("That file is not an Adorea add-on") from None
+    if gecko.get("id") != ADOREA_ID:
+        raise ValueError("That file is not Adorea: it is another add-on")
+    if "META-INF/mozilla.rsa" not in names:
+        raise ValueError("That Adorea file has no signature; only a signed copy installs")
+    r = b.call("chrome", code=CHECK, args=[str(tmp)], _wait=60)
+    if not r.get("ok"):
+        raise ValueError(f"Innocent Fox refused that Adorea file ({r.get('error')})")
+    if r.get("id") != ADOREA_ID:
+        raise ValueError("That file is not Adorea: it is another add-on")
+    if not r.get("privileged"):
+        raise ValueError("That Adorea file is not signed by Innocent Fox, so it can't act on pages")
+    ADDONS.mkdir(parents=True, exist_ok=True)
+    os.replace(tmp, ADOREA)
+    return r
 
 
-def load_pack(path):
-    """Install an Adorea pack (a .zip with pack.json at its root). Takes effect when the window reloads.
-    Not signed yet: build list 11.0 adds the signature check before packs ship."""
-    path = Path(path)
-    with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        if "pack.json" not in names:
-            raise ValueError(f"{path.name} is not an Adorea pack: it has no pack.json")
-        if any(n.startswith(("/", "\\")) or ".." in Path(n).parts for n in names):
-            raise ValueError(f"{path.name} has unsafe file names")
-        info = json.loads(z.read("pack.json"))
-        if info.get("id") != "adorea" or not info.get("page") or not info.get("icon"):
-            raise ValueError(f"{path.name}: pack.json needs id \"adorea\", page and icon")
-        dest = PACKS / "adorea"
-        tmp = PACKS / "adorea.new"
-        shutil.rmtree(tmp, ignore_errors=True)
-        z.extractall(tmp)
-    shutil.rmtree(dest, ignore_errors=True)
-    tmp.rename(dest)
-    return info
+def download_adorea(b):
+    """Fetch Adorea from our server through the browser, check it, keep it."""
+    ADDONS.mkdir(parents=True, exist_ok=True)
+    tmp = ADDONS / "adorea.download"
+    tmp.unlink(missing_ok=True)
+    try:
+        r = b.call("chrome", code=FETCH, args=[ADOREA_URL, str(tmp)], _wait=180)
+        if not r.get("ok"):
+            if r.get("status") == 404:
+                raise ValueError("The Adorea download isn't available yet; load an add-on file instead")
+            raise ValueError("Adorea download failed: " + (r.get("error") or f"the server answered {r.get('status')}"))
+        if tmp.read_bytes()[:2] != b"PK":           # a web page, not the add-on
+            raise ValueError("The Adorea download isn't available yet; load an add-on file instead")
+        return _take(b, tmp)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def load_adorea(b, path):
+    """Adorea from a file the person has (.xpi): checked, kept."""
+    ADDONS.mkdir(parents=True, exist_ok=True)
+    tmp = ADDONS / "adorea.loading"
+    shutil.copyfile(path, tmp)
+    try:
+        return _take(b, tmp)
+    finally:
+        tmp.unlink(missing_ok=True)

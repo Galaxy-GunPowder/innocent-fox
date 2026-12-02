@@ -50,6 +50,10 @@ It passed identity tests on 6/6 public bot checkers, with 0 differences from off
   - Kill switch: if the proxy drops, pages stop loading
 - Windows
   - A driven window never steals focus from your other programs, yet pages see it as in front
+- Adorea
+  - The A button on the toolbar opens Adorea, an AI helper that fills in job applications
+  - It comes with the browser: one copy serves every profile, and its data follows you between them
+  - It runs only in windows you open by hand; scripted runs never load it
 
 Every change, with how it was made: [full list](docs/build-list.md).
 
@@ -63,7 +67,7 @@ All you need is a Windows 10 or 11 PC (64-bit) and Python. The browser itself in
 2. Open PowerShell and install Innocent Fox:
 
    ```
-   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.3/innocent_fox-0.2.3-py3-none-any.whl
+   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.4/innocent_fox-0.2.4-py3-none-any.whl
    ```
 
 3. Save this as `start.py`:

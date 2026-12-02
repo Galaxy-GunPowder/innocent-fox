@@ -30,7 +30,7 @@ from .pipe import PipePair
 from . import profile as pf
 from . import install
 from . import versions
-from .install import INSTALLED
+from .install import HOME, INSTALLED
 from .winjob import Job
 
 # Where the browser and the saved profiles live: the env vars if set, else the
@@ -181,6 +181,38 @@ def _loaded(reply, url):
     return reply
 
 
+def resolve(binary=BROWSER):
+    """firefox.exe for this run: the installed one is downloaded the first time."""
+    if Path(binary) == INSTALLED:
+        try:
+            return install.ensure()
+        except RuntimeError as e:
+            raise IfoxError(str(e)) from None
+    if not Path(binary).exists():
+        raise IfoxError(f"Innocent Fox not found at {binary} (set IFOX_BROWSER, or leave binary out)")
+    return Path(binary)
+
+
+#: Add-ons for use by hand (Adorea), one file each, named <id>.xpi: Innocent Fox keeps the one copy
+#: here and every profile runs it from this file (ifox/sidebar.py). Scripted runs keep them off.
+HAND_ADDONS = HOME / "addons"
+
+
+def hand_addon_ids():
+    return sorted(p.stem for p in HAND_ADDONS.glob("*.xpi")) if HAND_ADDONS.is_dir() else []
+
+
+# A scripted run of a profile also used by hand: its hand add-ons stay off.
+ADDONS_OFF = """
+const { AddonManager } = win.ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+for (const id of args[0]) {
+  const a = await AddonManager.getAddonByID(id);
+  if (a && a.isActive) await a.disable();
+}
+return null;
+"""
+
+
 def _user_js(prefs):
     return "".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in prefs.items())
 
@@ -197,7 +229,8 @@ def _close_all():
 
 class Browser:
     def __init__(self, profile=None, *, stock=False, hidden=False, front=True, headless=False,
-                 timeout=60, match_exit=True, binary=BROWSER, args=(), place=None, restore=False, **settings):
+                 timeout=60, match_exit=True, binary=BROWSER, args=(), place=None, restore=False,
+                 addon_data=None, **settings):
         """profile: a saved profile's name or a profile.Profile; None or "default" =
             the built-in default (random device and seed every use, real GPU, deleted on close).
         settings: any of profile.DEFAULTS (proxy, timezone, langs, device, cores, ...).
@@ -217,15 +250,12 @@ class Browser:
             page opened). b.exit holds the answer (ip, country, city, timezone).
         args: extra command-line flags.
         restore: reopen the tabs this profile had open when it last closed (use by hand).
+        addon_data: a folder: use by hand. Hand add-ons (Adorea, HAND_ADDONS) keep their data
+            there, the same for every profile (browser.ifox.store). Left out (every scripted
+            run), they are switched off.
 
         The browser ends with this Python process, however it ends."""
-        if Path(binary) == INSTALLED:
-            try:
-                binary = install.ensure()          # downloads the browser the first time
-            except RuntimeError as e:
-                raise IfoxError(str(e)) from None
-        elif not Path(binary).exists():
-            raise IfoxError(f"Innocent Fox not found at {binary} (set IFOX_BROWSER, or leave binary out)")
+        binary = resolve(binary)
         if place:      # older form: languages, and the clock when there is no proxy
             settings.setdefault("langs", fp.PLACES[place]["langs"])
             if not settings.get("proxy"):
@@ -242,6 +272,7 @@ class Browser:
             raise TypeError("profile is a name, a profile.Profile, or None")
         self.profile, self.folder, self._closed = p, p.folder, False
         self.restore = restore
+        self.addon_data = addon_data
         self.stock = stock
         self.folder.mkdir(parents=True, exist_ok=True)
         s = p.settings
@@ -265,7 +296,8 @@ class Browser:
         all_prefs = {**QUIET, **({"browser.startup.page": 3} if restore else {}),
                      **PERF, **(FRONT if front else {}), **page,
                      **(proxy_prefs(proxy) if proxy else {}),
-                     "ifox.typist": json.dumps(self.typist.spec()), **s["prefs"]}
+                     "ifox.typist": json.dumps(self.typist.spec()),
+                     **({"ifox.addon_data": str(addon_data)} if addon_data else {}), **s["prefs"]}
         # Rewritten on every start, so a pref changed in the code reaches old profiles too.
         (self.folder / "user.js").write_text(_user_js(all_prefs), encoding="utf-8")
 
@@ -301,6 +333,8 @@ class Browser:
         self._reading.start()
         hello = self.call("hello", _wait=timeout)
         self.call("chrome", code=ACT_REGISTER_JS, args=[ACT.as_uri() + "/"])
+        if not self.addon_data and (ids := hand_addon_ids()):
+            self.call("chrome", code=ADDONS_OFF, args=[ids])
         if proxy and agent_args(proxy):
             self.call("proxy", **agent_args(proxy))
         self.exit = None

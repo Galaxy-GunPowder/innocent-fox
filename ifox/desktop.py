@@ -43,12 +43,12 @@ class Desk:
         self.a, self.proxy = a, proxy
         self.events = queue.Queue()
         self.error = ""
-        self.kept = None                     # Adorea's session storage (its sign-in), memory only
+        self.sessions = {}                   # add-on id -> its session storage (Adorea's sign-in), memory only
 
     def on_event(self, name, data):          # reading thread: hand over only
         data = data or {}
-        if name == "adorea" and data.get("do") == "keep":
-            self.kept = data.get("value")    # handed back to the next window, never written to disk
+        if name == "addon-session":          # browser.ifox.store: handed back to the next window, never on disk
+            self.sessions[data.get("id")] = data.get("value") or {}
             return
         self.events.put((name, data))
 
@@ -61,9 +61,9 @@ class Desk:
             run.update({k: v for k, v in (("place", self.a.place), ("device", self.a.device)) if v})
             if self.proxy:
                 run["proxy"] = self.proxy       # this run only, as before
-        b = Browser(name, **run)
+        b = Browser(name, addon_data=sidebar.ADDON_DATA, **run)
         b.on_event = self.on_event
-        sidebar.install(b, show=show, kept=self.kept, welcome=True)
+        sidebar.install(b, show=show, welcome=True, session=self.sessions.get(sidebar.ADOREA_ID))
         return b
 
     def serve(self, b):
@@ -104,8 +104,8 @@ class Desk:
             return {"name": name, "wipe": bool(msg.get("wipe")) and name != pf.DEFAULT}
         elif panel == "adorea" and do in ("load", "install"):
             sidebar.push(b, "adorea", {"busy": "Installing Adorea"})
-            sidebar.load_pack(msg["path"]) if do == "load" else sidebar.download_pack()
-            sidebar.push(b, "adorea", {"busy": "Pack loaded. Starting Adorea"})
+            sidebar.load_adorea(b, msg["path"]) if do == "load" else sidebar.download_adorea(b)
+            sidebar.push(b, "adorea", {"busy": "Adorea is in. Opening it"})      # the window reopens with it
             return {"name": b.profile.name, "wipe": False, "show": "adorea"}
         return None
 

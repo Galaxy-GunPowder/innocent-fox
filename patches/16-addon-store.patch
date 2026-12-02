@@ -1,0 +1,544 @@
+diff --git a/toolkit/components/ifox/ext/ext-ifox.js b/toolkit/components/ifox/ext/ext-ifox.js
+--- a/toolkit/components/ifox/ext/ext-ifox.js
++++ b/toolkit/components/ifox/ext/ext-ifox.js
+@@ -1,73 +1,87 @@
+-/* Innocent Fox: browser.ifox, the browser's own actions for privileged add-ons.
+- *
+- * The actions are resource://gre/modules/ifox/act.sys.mjs, the same file the Python launcher
+- * loads. An add-on names a tab by its tab id and a frame by its frameId; refs are looked up in
+- * the calling add-on's own content-script world, never another add-on's.
+- */
+-
+-"use strict";
+-
+-// Loaded on first use: the getter helper names an export, and the module's export is "act".
+-let act = null;
+-function actions() {
+-  act ??= ChromeUtils.importESModule("resource://gre/modules/ifox/act.sys.mjs").act;
+-  return act;
+-}
+-
+-// What an add-on may not set: which tab and whose refs are decided here.
+-const FIXED = ["tab", "world", "frame"];
+-
+-function clean(args, extension, frame) {
+-  const out = { ...args };
+-  for (const k of FIXED) {
+-    delete out[k];
+-  }
+-  delete out.frameId;
+-  if (frame) {
+-    out.frame = frame;
+-  }
+-  if (out.ref != null) {
+-    out.ref = String(out.ref);
+-    out.world = extension.id;
+-  }
+-  return out;
+-}
+-
+-this.ifox = class extends ExtensionAPI {
+-  getAPI(context) {
+-    const { extension } = context;
+-    // The permission is privileged-only (Extension.sys.mjs PRIVILEGED_PERMS); checked here too.
+-    if (!extension.isPrivileged) {
+-      return { ifox: {} };
+-    }
+-    return {
+-      ifox: {
+-        async act(tabId, verb, args = {}) {
+-          // Unknown ids throw; a tab this add-on may not see (private windows) comes back empty.
+-          const tab = extension.tabManager.get(tabId);
+-          if (!tab) {
+-            throw new ExtensionError(`Invalid tab ID: ${tabId}`);
+-          }
+-          const browser = tab.nativeTab.linkedBrowser;
+-          // frameId 0 is the top page; any other is the frame's BrowsingContext id.
+-          const frame = Number.isInteger(args.frameId) && args.frameId > 0 ? args.frameId : null;
+-          const a = clean(args, extension, frame);
+-          if (verb === "turn") {
+-            a.acts = (Array.isArray(args.acts) ? args.acts : []).map(one => {
+-              const f = Number.isInteger(one?.frameId) && one.frameId > 0 ? one.frameId : frame;
+-              return clean(one || {}, extension, f);
+-            });
+-            // A ref anywhere in the turn is this add-on's.
+-            a.world = extension.id;
+-          }
+-          a.tab = browser.browserId;
+-          try {
+-            return await actions().run(verb, a);
+-          } catch (e) {
+-            throw new ExtensionError(String(e?.message || e));
+-          }
+-        },
+-      },
+-    };
+-  }
+-};
++/* Innocent Fox: browser.ifox, the browser's own actions for privileged add-ons.
++ *
++ * The actions are resource://gre/modules/ifox/act.sys.mjs, the same file the Python launcher
++ * loads. An add-on names a tab by its tab id and a frame by its frameId; refs are looked up in
++ * the calling add-on's own content-script world, never another add-on's.
++ */
++
++"use strict";
++
++// Loaded on first use: the getter helper names an export, and the module's export is "act".
++let act = null;
++function actions() {
++  act ??= ChromeUtils.importESModule("resource://gre/modules/ifox/act.sys.mjs").act;
++  return act;
++}
++
++// The shared store (store.sys.mjs): the add-on's data outside the profile, the same in every one.
++let shared = null;
++function store() {
++  shared ??= ChromeUtils.importESModule("resource://gre/modules/ifox/store.sys.mjs").store;
++  return shared;
++}
++
++// What an add-on may not set: which tab and whose refs are decided here.
++const FIXED = ["tab", "world", "frame"];
++
++function clean(args, extension, frame) {
++  const out = { ...args };
++  for (const k of FIXED) {
++    delete out[k];
++  }
++  delete out.frameId;
++  if (frame) {
++    out.frame = frame;
++  }
++  if (out.ref != null) {
++    out.ref = String(out.ref);
++    out.world = extension.id;
++  }
++  return out;
++}
++
++this.ifox = class extends ExtensionAPI {
++  getAPI(context) {
++    const { extension } = context;
++    // The permission is privileged-only (Extension.sys.mjs PRIVILEGED_PERMS); checked here too.
++    if (!extension.isPrivileged) {
++      return { ifox: {} };
++    }
++    return {
++      ifox: {
++        async act(tabId, verb, args = {}) {
++          // Unknown ids throw; a tab this add-on may not see (private windows) comes back empty.
++          const tab = extension.tabManager.get(tabId);
++          if (!tab) {
++            throw new ExtensionError(`Invalid tab ID: ${tabId}`);
++          }
++          const browser = tab.nativeTab.linkedBrowser;
++          // frameId 0 is the top page; any other is the frame's BrowsingContext id.
++          const frame = Number.isInteger(args.frameId) && args.frameId > 0 ? args.frameId : null;
++          const a = clean(args, extension, frame);
++          if (verb === "turn") {
++            a.acts = (Array.isArray(args.acts) ? args.acts : []).map(one => {
++              const f = Number.isInteger(one?.frameId) && one.frameId > 0 ? one.frameId : frame;
++              return clean(one || {}, extension, f);
++            });
++            // A ref anywhere in the turn is this add-on's.
++            a.world = extension.id;
++          }
++          a.tab = browser.browserId;
++          try {
++            return await actions().run(verb, a);
++          } catch (e) {
++            throw new ExtensionError(String(e?.message || e));
++          }
++        },
++        async store(op, area, arg) {
++          try {
++            return await store().run(extension.id, op, area, arg);
++          } catch (e) {
++            throw new ExtensionError(String(e?.message || e));
++          }
++        },
++      },
++    };
++  }
++};
+diff --git a/toolkit/components/ifox/ext/ifox.json b/toolkit/components/ifox/ext/ifox.json
+--- a/toolkit/components/ifox/ext/ifox.json
++++ b/toolkit/components/ifox/ext/ifox.json
+@@ -1,44 +1,55 @@
+-[
+-  {
+-    "namespace": "manifest",
+-    "types": [
+-      {
+-        "$extend": "PermissionPrivileged",
+-        "choices": [
+-          {
+-            "type": "string",
+-            "enum": ["ifox"]
+-          }
+-        ]
+-      }
+-    ]
+-  },
+-  {
+-    "namespace": "ifox",
+-    "description": "Innocent Fox's own actions: mouse, keyboard and form filling the way a person does them, as real input. Only for add-ons Innocent Fox trusts as privileged.",
+-    "permissions": ["ifox"],
+-    "functions": [
+-      {
+-        "name": "act",
+-        "type": "function",
+-        "async": true,
+-        "description": "Runs one action in a tab: click, hover, move, press, type, fill, select, value, upload, or turn (a list of actions in one call). Elements are named by a CSS selector (sel), or by a ref that the add-on's content script resolves with globalThis.__ifoxResolve(ref) in that frame. Resolves with what the action reports.",
+-        "parameters": [
+-          { "type": "integer", "name": "tabId", "minimum": 0 },
+-          {
+-            "type": "string",
+-            "name": "verb",
+-            "enum": ["click", "hover", "move", "press", "type", "fill", "select", "value", "upload", "turn"]
+-          },
+-          {
+-            "type": "object",
+-            "name": "args",
+-            "optional": true,
+-            "default": {},
+-            "additionalProperties": { "type": "any" }
+-          }
+-        ]
+-      }
+-    ]
+-  }
+-]
++[
++  {
++    "namespace": "manifest",
++    "types": [
++      {
++        "$extend": "PermissionPrivileged",
++        "choices": [
++          {
++            "type": "string",
++            "enum": ["ifox"]
++          }
++        ]
++      }
++    ]
++  },
++  {
++    "namespace": "ifox",
++    "description": "Innocent Fox's own actions: mouse, keyboard and form filling the way a person does them, as real input. Only for add-ons Innocent Fox trusts as privileged.",
++    "permissions": ["ifox"],
++    "functions": [
++      {
++        "name": "act",
++        "type": "function",
++        "async": true,
++        "description": "Runs one action in a tab: click, hover, move, press, type, fill, select, value, upload, or turn (a list of actions in one call). Elements are named by a CSS selector (sel), or by a ref that the add-on's content script resolves with globalThis.__ifoxResolve(ref) in that frame. Resolves with what the action reports.",
++        "parameters": [
++          { "type": "integer", "name": "tabId", "minimum": 0 },
++          {
++            "type": "string",
++            "name": "verb",
++            "enum": ["click", "hover", "move", "press", "type", "fill", "select", "value", "upload", "turn"]
++          },
++          {
++            "type": "object",
++            "name": "args",
++            "optional": true,
++            "default": {},
++            "additionalProperties": { "type": "any" }
++          }
++        ]
++      },
++      {
++        "name": "store",
++        "type": "function",
++        "async": true,
++        "description": "The add-on's data kept outside the browser profile, so every profile sees the same: local (on disk, lasts) and session (memory, gone when the browser closes). Only in windows opened by hand; elsewhere it rejects and the add-on keeps its own storage. get takes what storage.get takes; set an object of items; remove a key or a list; set, remove and clear resolve with the changes, as storage.onChanged reports them.",
++        "parameters": [
++          { "type": "string", "name": "op", "enum": ["get", "set", "remove", "clear"] },
++          { "type": "string", "name": "area", "enum": ["local", "session"] },
++          { "type": "any", "name": "arg", "optional": true }
++        ]
++      }
++    ]
++  }
++]
+diff --git a/toolkit/components/ifox/ext/store.sys.mjs b/toolkit/components/ifox/ext/store.sys.mjs
+new file mode 100644
+--- /dev/null
++++ b/toolkit/components/ifox/ext/store.sys.mjs
+@@ -0,0 +1,185 @@
++/* Innocent Fox: a privileged add-on's own data, kept outside the browser profile, so every
++ * profile on this computer sees the same data (browser.ifox.store*).
++ *
++ *   local     a folder per add-on under the pref ifox.addon_data, one JSON file per key; it
++ *             outlives the browser. The launcher sets the pref only for windows a person opens
++ *             by hand; without it the store refuses and the add-on keeps Firefox's own storage.
++ *   session   memory only, gone when the browser closes. Each change also goes to the launcher
++ *             over the agent pipe, so a profile switch (a new browser process) can hand it back
++ *             (restore); it is never written to disk.
++ */
++
++const sessions = new Map();                     // add-on id -> Map(key -> value)
++
++// A key as a file name any file system takes: "k_" + its percent-encoding, nothing else.
++const fileOf = key => "k_" + encodeURIComponent(key)
++  .replace(/[!'()*~.]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase()) + ".json";
++const keyOf = name => decodeURIComponent(name.slice(2, -5));
++const isKeyFile = name => name.startsWith("k_") && name.endsWith(".json");
++
++function folder(id) {
++  const base = Services.prefs.getStringPref("ifox.addon_data", "");
++  if (!base) {
++    throw new Error("no shared store in this run");
++  }
++  return PathUtils.join(base, id.replace(/[^A-Za-z0-9@._-]/g, "_"), "local");
++}
++
++/** null: every key. A string, a list, or an object of defaults, as storage.get takes them. */
++function wanted(keys) {
++  if (keys == null) {
++    return { list: null, defaults: {} };
++  }
++  if (typeof keys === "string") {
++    return { list: [keys], defaults: {} };
++  }
++  if (Array.isArray(keys)) {
++    return { list: keys.map(String), defaults: {} };
++  }
++  return { list: Object.keys(keys), defaults: keys };
++}
++
++async function readOne(dir, key) {
++  try {
++    return { has: true, value: await IOUtils.readJSON(PathUtils.join(dir, fileOf(key))) };
++  } catch (e) {
++    if (e?.name === "NotFoundError") {
++      return { has: false };
++    }
++    throw e;
++  }
++}
++
++async function allKeys(dir) {
++  try {
++    return (await IOUtils.getChildren(dir)).map(p => PathUtils.filename(p)).filter(isKeyFile).map(keyOf);
++  } catch (e) {
++    if (e?.name === "NotFoundError") {
++      return [];
++    }
++    throw e;
++  }
++}
++
++function tellLauncher(id) {
++  try {
++    const { IfoxAgentFactory } = ChromeUtils.importESModule("resource://gre/modules/IfoxAgent.sys.mjs");
++    IfoxAgentFactory().send({ event: "addon-session", data: { id, value: Object.fromEntries(sessions.get(id) ?? []) } });
++  } catch (e) {
++    // no launcher pipe: the session lives as long as this browser
++  }
++}
++
++const local = {
++  async get(id, keys) {
++    const dir = folder(id);
++    const { list, defaults } = wanted(keys);
++    const out = {};
++    for (const k of list ?? (await allKeys(dir))) {
++      const r = await readOne(dir, k);
++      if (r.has) {
++        out[k] = r.value;
++      } else if (k in defaults) {
++        out[k] = defaults[k];
++      }
++    }
++    return out;
++  },
++  async set(id, items) {
++    const dir = folder(id);
++    await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
++    const changes = {};
++    for (const [k, v] of Object.entries(items ?? {})) {
++      if (v === undefined) {
++        continue;
++      }
++      const path = PathUtils.join(dir, fileOf(k));
++      const old = await readOne(dir, k);
++      await IOUtils.writeJSON(path, v, { tmpPath: path + ".tmp" });
++      changes[k] = old.has ? { oldValue: old.value, newValue: v } : { newValue: v };
++    }
++    return changes;
++  },
++  async remove(id, keys) {
++    const dir = folder(id);
++    const changes = {};
++    for (const k of wanted(keys).list ?? []) {
++      const old = await readOne(dir, k);
++      if (old.has) {
++        await IOUtils.remove(PathUtils.join(dir, fileOf(k)), { ignoreAbsent: true });
++        changes[k] = { oldValue: old.value };
++      }
++    }
++    return changes;
++  },
++  async clear(id) {
++    return local.remove(id, await allKeys(folder(id)));
++  },
++};
++
++const session = {
++  map(id) {
++    folder(id);                                  // the same runs as local: by hand only
++    if (!sessions.has(id)) {
++      sessions.set(id, new Map());
++    }
++    return sessions.get(id);
++  },
++  async get(id, keys) {
++    const m = session.map(id);
++    const { list, defaults } = wanted(keys);
++    const out = {};
++    for (const k of list ?? [...m.keys()]) {
++      if (m.has(k)) {
++        out[k] = structuredClone(m.get(k));
++      } else if (k in defaults) {
++        out[k] = defaults[k];
++      }
++    }
++    return out;
++  },
++  async set(id, items) {
++    const m = session.map(id);
++    const changes = {};
++    for (const [k, v] of Object.entries(items ?? {})) {
++      if (v === undefined) {
++        continue;
++      }
++      changes[k] = m.has(k) ? { oldValue: m.get(k), newValue: v } : { newValue: v };
++      m.set(k, structuredClone(v));
++    }
++    tellLauncher(id);
++    return changes;
++  },
++  async remove(id, keys) {
++    const m = session.map(id);
++    const changes = {};
++    for (const k of wanted(keys).list ?? []) {
++      if (m.has(k)) {
++        changes[k] = { oldValue: m.get(k) };
++        m.delete(k);
++      }
++    }
++    tellLauncher(id);
++    return changes;
++  },
++  async clear(id) {
++    return session.remove(id, [...session.map(id).keys()]);
++  },
++};
++
++const AREAS = { local, session };
++
++export const store = {
++  run(id, op, area, arg) {
++    const a = AREAS[area];
++    if (!a || !["get", "set", "remove", "clear"].includes(op)) {
++      throw new Error(`no ${op} on ${area}`);
++    }
++    return a[op](id, arg);
++  },
++  /** The launcher hands back an add-on's session after a profile switch (a new browser process). */
++  restore(id, value) {
++    sessions.set(id, new Map(Object.entries(value ?? {})));
++  },
++};
+diff --git a/toolkit/components/ifox/moz.build b/toolkit/components/ifox/moz.build
+--- a/toolkit/components/ifox/moz.build
++++ b/toolkit/components/ifox/moz.build
+@@ -1,41 +1,42 @@
+-# Innocent Fox: the launcher pipe and the agent behind it.
+-# Started only by the -ifox-pipe flag; without it nothing here runs.
+-
+-XPIDL_MODULE = "toolkit_ifox"
+-
+-XPIDL_SOURCES += [
+-    "nsIIfoxPipe.idl",
+-]
+-
+-XPCOM_MANIFESTS += [
+-    "components.conf",
+-]
+-
+-EXPORTS += [
+-    "IfoxPipe.h",
+-]
+-
+-SOURCES += [
+-    "IfoxPipe.cpp",
+-]
+-
+-EXTRA_JS_MODULES += [
+-    "IfoxAgent.sys.mjs",
+-    "IfoxChild.sys.mjs",
+-    "IfoxParent.sys.mjs",
+-]
+-
+-# The human-like actions (innocent-fox ifox/act, copied in by scripts/build.py) and
+-# browser.ifox, which lets privileged add-ons call them.
+-EXTRA_JS_MODULES.ifox += [
+-    "act/act.sys.mjs",
+-    "act/page.js",
+-]
+-
+-EXTRA_COMPONENTS += [
+-    "ifox-ext.manifest",
+-]
+-
+-JAR_MANIFESTS += ["jar.mn"]
+-
+-FINAL_LIBRARY = "xul"
++# Innocent Fox: the launcher pipe and the agent behind it.
++# Started only by the -ifox-pipe flag; without it nothing here runs.
++
++XPIDL_MODULE = "toolkit_ifox"
++
++XPIDL_SOURCES += [
++    "nsIIfoxPipe.idl",
++]
++
++XPCOM_MANIFESTS += [
++    "components.conf",
++]
++
++EXPORTS += [
++    "IfoxPipe.h",
++]
++
++SOURCES += [
++    "IfoxPipe.cpp",
++]
++
++EXTRA_JS_MODULES += [
++    "IfoxAgent.sys.mjs",
++    "IfoxChild.sys.mjs",
++    "IfoxParent.sys.mjs",
++]
++
++# The human-like actions (innocent-fox ifox/act, copied in by scripts/build.py) and
++# browser.ifox, which lets privileged add-ons call them.
++EXTRA_JS_MODULES.ifox += [
++    "act/act.sys.mjs",
++    "act/page.js",
++    "ext/store.sys.mjs",
++]
++
++EXTRA_COMPONENTS += [
++    "ifox-ext.manifest",
++]
++
++JAR_MANIFESTS += ["jar.mn"]
++
++FINAL_LIBRARY = "xul"

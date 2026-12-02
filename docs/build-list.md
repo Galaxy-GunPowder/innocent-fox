@@ -206,20 +206,20 @@ Test case: sign up for an account on a real site, by script and by AI.
 
 ## 11. Adorea built in (from 2026-11-24)
 
-Adorea moves from a separate Chrome extension into Innocent Fox. Box 1 stays the brain; the browser carries the panel, the hands and a command channel.
+Adorea, a closed add-on, ships with Innocent Fox. The browser side stays open: the A button, our add-on stamp, and the actions a stamped add-on can call.
 This repo keeps only the open hooks (sidebar slot, pipe verbs). Adorea's own code is closed and ships in a separate Adorea download, not on GitHub.
 
 | # | Item | How |
 |---|---|---|
-| 11.0 | Two downloads from one build: Innocent Fox, and Innocent Fox with Adorea (same browser plus one closed Adorea pack). A public hook loads the pack only if it is present and signed with our key | browser + scripts |
-| 11.1 | Adorea panel in the browser's own sidebar: sign in, profiles, Apply, Bulk; screens reused from the extension. The "A" toolbar button is always there; without the pack it opens an introduction with Install (the pack only, never a second browser) and Load a pack file | done: the extension runs as a pack (closed source), as its own tab working on the last web tab (the sidebar cut it off). Clicks and keys are real input; page code runs in a sandbox the page can't see; sign-in kept across profile switches. Tested on local pages: 4/4 fields filled incl. a cross-origin frame, Submit refused. A real signed-in run is not tested yet |
+| 11.0 | One browser, and Adorea as a separate closed add-on (.xpi) stamped with our key. Innocent Fox trusts Mozilla's add-on key and ours; only our stamp makes an add-on privileged (browser.ifox) | done: our root beside Mozilla's (patch 14), browser.ifox for privileged add-ons (patch 15), `scripts/sign_addon.py`. Unsigned and changed files are refused |
+| 11.1 | The "A" toolbar button is always there. Without Adorea it opens an introduction with Install (the add-on only, never a second browser) and Load an add-on file; with it, Adorea's own tab | done: Install downloads through the browser and keeps one copy in the Innocent Fox folder; a copy not stamped by us is refused before it installs. The live file is served from our site |
+| 11.9 | One Adorea for every profile, shipped in the browser download (`firefox/addons/`, `scripts/release.py`): every window by hand runs the one kept file, and its data (settings, profiles, résumés) lives in the Innocent Fox folder, not in a profile. Its sign-in is kept in memory only and handed to the next window. Scripted runs keep it off | done: `browser.ifox.store` (patch 16), `HAND_ADDONS` + START in `ifox/sidebar.py`. Firefox's app-wide add-on folder is not used: release builds refuse add-ons placed there, a guard we keep |
+| 11.10 | An add-on's own requests can carry headers (`browser.ifox.headers`): Firefox keeps them out of every add-on's request rules, so Adorea's signed-in socket had no way to send its sign-in | done, patch 17; only requests the add-on starts itself; Host, Origin, Cookie, Referer and Sec- headers stay the browser's |
 | 11.8 | Profile button: the Profiles page in its own tab (not a sidebar, so pages keep their width). Pick, edit all 13 settings (connection, device, graphics, extra prefs) and see what sites get, run (the window reloads with that profile, in the same place, with its own tabs), new profile, delete a profile (not the open one; asks first), wipe history (extensions kept). Firefox's own profile switcher is off: it opens plain Firefox profiles with no fingerprint or proxy | done, `ifox/sidebar.py` + `ifox/ui/`; a page gets the same answers for our pages as for an address that doesn't exist |
 | 11.2 | Driver on the pipe agent verbs (find, mouse, key, js, shot) in place of `chrome.scripting` and `chrome.debugger` | agent |
 | 11.3 | Command channel: `adorea` verbs on the agent pipe (apply, bulk, stop, status), so Python and any outside AI can run it | agent + launcher |
-| 11.4 | Off by default, one profile setting turns it on; identity and bot labs must still show 0 differences with it on | profile + tests |
+| 11.4 | Off in scripted runs, on only in windows opened by hand; identity and bot labs must still show 0 differences with it on | tests |
 | 11.5 | Page reader: the browser's own view of a page (controls, labels, layout, screenshot) as one compact input for a model | agent |
-| 11.6 | Tiny model, step 1: name each form field (email, first name, salary...) from the page reader; trained on box 1 turn logs | data + training |
-| 11.7 | Tiny model, step 2: plain commands ("register here with test values") become pipe verbs; box 1's model takes what it can't do | data + training |
 
 ## 12. Planned: speed and typing (from 2026-11-25)
 

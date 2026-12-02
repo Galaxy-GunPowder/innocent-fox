@@ -1,0 +1,113 @@
+diff --git a/toolkit/components/ifox/ext/ext-ifox.js b/toolkit/components/ifox/ext/ext-ifox.js
+--- a/toolkit/components/ifox/ext/ext-ifox.js
++++ b/toolkit/components/ifox/ext/ext-ifox.js
+@@ -19,6 +19,73 @@
+ function store() {
+   shared ??= ChromeUtils.importESModule("resource://gre/modules/ifox/store.sys.mjs").store;
+   return shared;
++}
++
++// Headers an add-on puts on requests it starts itself: its own pages' fetch and WebSocket. Firefox
++// never lets an add-on's request rules (declarativeNetRequest, webRequest) touch its own requests,
++// so a socket that must carry a header can't get one any other way. Only requests this add-on
++// started are touched, never a page's or another add-on's.
++const OWN = new Map();                    // add-on id -> Map(slot -> {prefix, headers})
++const CLOSING = new Set();
++const NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
++const KEPT = /^(host|origin|cookie|referer|connection|upgrade|sec-.*)$/i;   // the browser's own say
++let watching = false;
++
++function addHeaders(subject) {
++  let ch;
++  try {
++    ch = subject.QueryInterface(Ci.nsIHttpChannel);
++  } catch (e) {
++    return;
++  }
++  const who = ch.loadInfo?.triggeringPrincipal?.addonId;
++  const slots = who && OWN.get(who);
++  if (!slots) {
++    return;
++  }
++  const url = ch.URI.spec;
++  for (const { prefix, headers } of slots.values()) {
++    if (url.startsWith(prefix)) {
++      for (const [k, v] of Object.entries(headers)) {
++        ch.setRequestHeader(k, v, false);
++      }
++    }
++  }
++}
++
++function setHeaders(extension, id, url, headers) {
++  let slots = OWN.get(extension.id);
++  if (!headers) {
++    slots?.delete(id);
++    if (slots && !slots.size) {
++      OWN.delete(extension.id);
++    }
++    return;
++  }
++  const prefix = String(url).replace(/^ws(s?):/i, "http$1:");
++  if (!/^https?:\/\/[^/]+/i.test(prefix)) {
++    throw new ExtensionError("url must start with http, https, ws or wss and a host");
++  }
++  const clean = {};
++  for (const [k, v] of Object.entries(headers)) {
++    if (!NAME.test(k) || KEPT.test(k)) {
++      throw new ExtensionError(`header not allowed: ${k}`);
++    }
++    clean[k] = String(v).replace(/[\r\n]/g, "");
++  }
++  if (!slots) {
++    slots = new Map();
++    OWN.set(extension.id, slots);
++  }
++  if (!CLOSING.has(extension.id)) {
++    CLOSING.add(extension.id);
++    extension.callOnClose({ close: () => { OWN.delete(extension.id); CLOSING.delete(extension.id); } });
++  }
++  slots.set(id, { prefix, headers: clean });
++  if (!watching) {
++    Services.obs.addObserver(addHeaders, "http-on-modify-request");
++    watching = true;
++  }
+ }
+ 
+ // What an add-on may not set: which tab and whose refs are decided here.
+@@ -74,6 +141,9 @@
+             throw new ExtensionError(String(e?.message || e));
+           }
+         },
++        async headers(id, url, headers) {
++          setHeaders(extension, id, url, headers);
++        },
+         async store(op, area, arg) {
+           try {
+             return await store().run(extension.id, op, area, arg);
+diff --git a/toolkit/components/ifox/ext/ifox.json b/toolkit/components/ifox/ext/ifox.json
+--- a/toolkit/components/ifox/ext/ifox.json
++++ b/toolkit/components/ifox/ext/ifox.json
+@@ -40,6 +40,22 @@
+         ]
+       },
+       {
++        "name": "headers",
++        "type": "function",
++        "async": true,
++        "description": "Sets headers on requests this add-on starts itself (its pages' fetch and WebSocket), which Firefox keeps out of every add-on's request rules. id names the slot; url is the start of the addresses it covers (http, https, ws or wss). Without headers the slot is removed. Host, Origin, Cookie, Referer, Connection, Upgrade and Sec- headers stay the browser's own.",
++        "parameters": [
++          { "type": "integer", "name": "id", "minimum": 0 },
++          { "type": "string", "name": "url" },
++          {
++            "type": "object",
++            "name": "headers",
++            "optional": true,
++            "additionalProperties": { "type": "string" }
++          }
++        ]
++      },
++      {
+         "name": "store",
+         "type": "function",
+         "async": true,

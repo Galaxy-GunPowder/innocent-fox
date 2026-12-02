@@ -3,7 +3,8 @@
 // process (win = a browser window, args = [panels, id to show now or "",
 // a page of ours to open in a tab now or "", e.g. the welcome page]).
 // Each panel: {id, label (button), heading (sidebar), tooltip, folder (file URL ending in /), page, icon,
-// tab (true: the page opens in its own tab, not the sidebar), bare (true: the page draws its own header)}.
+// tab (true: the page opens in its own tab, not the sidebar), bare (true: the page draws its own header),
+// url (optional: the tab shows this address instead, e.g. an add-on's own page)}.
 // Its folder is registered as chrome://<id>/content/ for this run only: websites
 // can't load or see it, and nothing is written to the profile but the buttons' place.
 // Innocent Fox ships one panel, Profiles; add-on packs bring their own.
@@ -54,6 +55,8 @@ function tabUrlIn(w, tab) {
   try { return SessionStore?.getLazyTabValue(tab, "url") || spec; } catch { return spec; }
 }
 
+const pageOf = p => p.url || `chrome://${p.id}/content/${p.page}`;
+
 /** One of our pages in a tab: the tab already showing it, else a new one. */
 function openOurs(w, url) {
   const have = w.gBrowser.tabs.find(t => tabUrlIn(w, t) === url);
@@ -84,7 +87,7 @@ for (const p of PANELS) {
       const w = e.target.ownerDocument.defaultView;
       if (p.tab) {
         // Its own tab: the page beside it keeps its full width.
-        openOurs(w, `chrome://${p.id}/content/${p.page}`);
+        openOurs(w, pageOf(p));
       } else {
         w.SidebarController.toggle(p.id);
       }
@@ -130,7 +133,7 @@ const restored = Promise.race([
 if (SHOW || OPEN) await restored;
 const shown = PANELS.find(p => p.id === SHOW);
 if (shown?.tab) {
-  openOurs(win, `chrome://${shown.id}/content/${shown.page}`);
+  openOurs(win, pageOf(shown));
 } else if (shown) {
   await win.SidebarController.show(SHOW);
 }

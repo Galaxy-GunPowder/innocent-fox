@@ -110,7 +110,7 @@ b = Browser("shop2", proxy="https://user-NAME-country-br:pass@gate.decodo.com:10
 `ifox-open --name main --proxy-file decodo_proxy.txt` opens profile `main` for a person to use,
 clock set to the exit's timezone. `ifox-shortcut` (same options) puts an icon on the desktop that runs it.
 
-## From an add-on (next release)
+## From an add-on
 
 The same actions are open to add-ons as `browser.ifox.act(tabId, verb, args)`: one call per action,
 or `"turn"` with a list. Elements are named by `sel`, or by a `ref` the add-on's content script
@@ -124,6 +124,15 @@ globalThis.__ifoxResolve = ref => refs.get(ref) ?? null;
 // background
 await browser.ifox.act(tabId, "fill", { ref: "city", value: "Hue", frameId });
 ```
+
+Two more calls cover what Firefox keeps from add-ons:
+
+- `browser.ifox.store(op, area, arg)`: the add-on's data outside the profile, the same in every
+  profile. `local` lasts on disk, `session` lives in memory until Innocent Fox closes. Windows
+  opened by hand only; elsewhere it rejects and the add-on keeps its own storage.
+- `browser.ifox.headers(id, url, headers)`: headers on requests the add-on starts itself, such as
+  its own WebSocket. Firefox keeps those requests out of every add-on's request rules. Without
+  `headers` the slot is removed.
 
 Only add-ons Innocent Fox trusts as privileged get `browser.ifox`, because the actions are real input
 and can upload files. Innocent Fox checks add-on signatures against two roots: Mozilla's, so every
