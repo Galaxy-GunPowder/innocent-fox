@@ -15,9 +15,9 @@
 </p>
 
 <p>
-  <a href="#introduction">Introduction</a> &nbsp;·&nbsp; <a href="#major-changes">Major changes</a> &nbsp;·&nbsp; <a href="#quick-start">Quick start</a><br>
-  <a href="#test-results">Test results</a> &nbsp;·&nbsp; <a href="#how-to-use">How to use</a> &nbsp;·&nbsp; <a href="#scripting">Scripting</a><br>
-  <a href="#build-it-yourself">Build it yourself</a> &nbsp;·&nbsp; <a href="#license">License</a> &nbsp;·&nbsp; <a href="#special-thanks">Special thanks</a>
+  <a href="#introduction">Introduction</a> &nbsp;·&nbsp; <a href="#test-results">Test results</a> &nbsp;·&nbsp; <a href="#fingerprint-perfect">Fingerprint perfect</a><br>
+  <a href="#major-changes">Major changes</a> &nbsp;·&nbsp; <a href="#quick-start">Quick start</a> &nbsp;·&nbsp; <a href="#how-to-use">How to use</a> &nbsp;·&nbsp; <a href="#scripting">Scripting</a><br>
+  <a href="#build-it-yourself">Build it yourself</a> &nbsp;·&nbsp; <a href="#adorea-browser-automation-ai">Adorea</a> &nbsp;·&nbsp; <a href="#license">License</a> &nbsp;·&nbsp; <a href="#special-thanks">Special thanks</a>
 </p>
 
 </div>
@@ -26,13 +26,81 @@
 
 ## Introduction
 
-Innocent Fox is an anti-detect, anti-tracking browser, fully scriptable or used by hand. It is built on Firefox 160 and emulates Firefox 158, 159 and 160 fingerprint-perfect.
-It passed identity tests on 6/6 public bot checkers, with 0 differences from official Firefox in 7 fingerprint layers.
+Innocent Fox is an anti-detect, anti-tracking browser, fully scriptable or used by hand, with a built-in AI helper.
+It is built on Firefox 160 and passes as Firefox 158, 159 or 160.
+
+<br>
+
+## Test results
+
+| Result | |
+|---|:---:|
+| Differences from official Firefox 158, 159 and 160 | 0 in 23,000+ values each |
+| Public bot checkers passed | 6/6 |
+| Real IP addresses leaked through WebRTC | 0 |
+
+### Public bot checkers
+
+Run on 21 November 2026 with the built-in default profile (Firefox 160) through a US residential proxy.
+
+| Checker | What it checks | Passed | |
+|---|---|:---:|:---:|
+| [BotD](https://fingerprintjs.github.io/BotD/main/) by Fingerprint | Bot detectors | 18/18 | ✅ |
+| [Device and Browser Info](https://deviceandbrowserinfo.com/are_you_a_bot) | Automation signals | 22/22 | ✅ |
+| [BrowserScan](https://www.browserscan.net/bot-detection) | Bot and automation checks | 17/17 | ✅ |
+| [Sannysoft](https://bot.sannysoft.com/) | Classic bot checks | 23/24 ¹ | ✅ |
+| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | Headless and stealth score | 0% / 0% | ✅ |
+| [Pixelscan](https://pixelscan.net/fingerprint-check) | Fingerprint consistency, proxy | Consistent, no proxy seen | ✅ |
+| WebRTC leak test, in this repo | Real IP through WebRTC | 6/6 | ✅ |
+| Real proxy test, in this repo | Exit IP, WebRTC, DNS, login | 10/11 ² | ⚠️ |
+
+<sub>¹ The one miss is "Chrome object", a Chrome-only check that every Firefox fails.<br>
+² DNS servers show Singapore next to a US exit; the proxy provider's entry server does the lookups.</sub>
+
+<br>
+
+## Fingerprint perfect
+
+One build passes as Firefox 158, 159 or 160, with 0 differences from the official release.
+A local lab runs official Firefox and Innocent Fox side by side and compares everything a site can read.
+
+| Passes as | Values compared | Differences | Checked |
+|---|:---:|:---:|---|
+| Firefox 160 | 23,352 | 0 | 2 December 2026, 2 runs |
+| Firefox 159 | 23,135 | 0 | 2 December 2026, 2 runs |
+| Firefox 158 | 23,034 | 0 | 2 December 2026, 2 runs |
+
+### The 9 layers
+
+Counts are for Firefox 160. Firefox 158 and 159 show 0 differences in the same 9 layers.
+
+| Layer | What a site reads | Values | Differences |
+|---|---|:---:|:---:|
+| Network | TLS hello (JA3, JA4), HTTP/2 frames, header order | 335 | 0 |
+| JavaScript APIs | Every global, property and function signature | 21,968 | 0 |
+| CSS | Every property and supported feature | 433 | 0 |
+| Navigator and screen | User agent, platform, cores, languages, screen, time zone, permissions | 41 | 0 |
+| Math, Intl and fonts | Math results, date and number formats, text widths | 61 | 0 |
+| WebGL | WebGL 1 and 2 extensions and limits | 86 | 0 |
+| Media | Codecs, audio, DRM, speech voices | 93 | 0 |
+| Workers | The same checks inside a web worker | 299 | 0 |
+| Bot signals | Webdriver, focus, plugins, automation traces | 36 | 0 |
+
+<sub>Values that change between two runs of official Firefox itself, such as a request's random path, are left out: 1 to 4 per version.<br>
+Run it yourself: `python tests/identity/compare.py 158.0.1 --assemble ours --runs 2`.</sub>
 
 <br>
 
 ## Major changes
 
+- Identity
+  - One build passes as Firefox 158, 159 or 160: see [Fingerprint perfect](#fingerprint-perfect)
+  - 15 device values set inside the engine, in pages and workers alike
+  - Your real GPU by default, so WebGL pixels match the GPU name pages see
+- Proxy
+  - Time zone and languages follow the proxy's country
+  - WebRTC and DNS go through the proxy: 0 local addresses leak
+  - Kill switch: if the proxy drops, pages stop loading
 - Scripting
   - Python drives the browser through a private pipe, so pages can't find it
   - Your scripts run in a sandbox the page can't see
@@ -40,18 +108,10 @@ It passed identity tests on 6/6 public bot checkers, with 0 differences from off
   - One call types a whole paragraph, key by key, at each profile's own speed, typos optional
   - File uploads skip the file dialog, and the page still sees a normal choice
   - Selectors reach into other sites' frames and into shadow DOM
-- Identity
-  - One build is Firefox 158, 159 or 160, each with 0 differences from official
-  - 15 device values set inside the engine, in pages and workers alike
-  - Your real GPU by default, so WebGL pixels match the GPU name pages see
-- Proxy
-  - Time zone and languages follow the proxy's country
-  - WebRTC and DNS go through the proxy: 0 local addresses leak
-  - Kill switch: if the proxy drops, pages stop loading
 - Windows
   - A driven window never steals focus from your other programs, yet pages see it as in front
 - Adorea
-  - The A button on the toolbar opens Adorea, an AI helper that fills in job applications
+  - The A button on the toolbar opens [Adorea](#adorea-browser-automation-ai), an AI helper that fills in job applications
   - It comes with the browser: one copy serves every profile, and its data follows you between them
   - It runs only in windows you open by hand; scripted runs never load it
 
@@ -88,26 +148,6 @@ All you need is a Windows 10 or 11 PC (64-bit) and Python. The browser itself in
 
 The first run downloads the browser (130 MB) and checks it; after that it starts in about 2 seconds.
 [Scripting](#scripting) shows what to put in your script.
-
-<br>
-
-## Test results
-
-Public bot and fingerprint checkers, run on 21 November 2026 with the built-in default profile (Firefox 160) through a US residential proxy.
-
-| Checker | What it checks | Passed | |
-|---|---|:---:|:---:|
-| [BotD](https://fingerprintjs.github.io/BotD/main/) by Fingerprint | Bot detectors | 18/18 | ✅ |
-| [Device and Browser Info](https://deviceandbrowserinfo.com/are_you_a_bot) | Automation signals | 22/22 | ✅ |
-| [BrowserScan](https://www.browserscan.net/bot-detection) | Bot and automation checks | 17/17 | ✅ |
-| [Sannysoft](https://bot.sannysoft.com/) | Classic bot checks | 23/24 ¹ | ✅ |
-| [CreepJS](https://abrahamjuliot.github.io/creepjs/) | Headless and stealth score | 0% / 0% | ✅ |
-| [Pixelscan](https://pixelscan.net/fingerprint-check) | Fingerprint consistency, proxy | Consistent, no proxy seen | ✅ |
-| WebRTC leak test, in this repo | Real IP through WebRTC | 6/6 | ✅ |
-| Real proxy test, in this repo | Exit IP, WebRTC, DNS, login | 10/11 ² | ⚠️ |
-
-<sub>¹ The one miss is "Chrome object", a Chrome-only check that every Firefox fails.<br>
-² DNS servers show Singapore next to a US exit; the proxy provider's entry server does the lookups.</sub>
 
 <br>
 
@@ -335,9 +375,7 @@ One call types a whole sentence or paragraph with real key presses. No JavaScrip
 Each saved profile has its own typing speed, between 30 and 85 words a minute, and keeps it every run. Words, commas and full stops get their own pauses.
 
 ```python
-tab.type("textarea", "Hello.
-This is a second line.")   # 
- presses Enter
+tab.type("textarea", "Hello.\nThis is a second line.")   # \n presses Enter
 tab.type("input[name=q]", "new words", clear=True)        # empty the field first
 tab.type(None, "more")                                     # type where the cursor already is
 tab.type("#bio", text, speed=40)                           # 40 words a minute, this call only
@@ -387,6 +425,20 @@ python scripts/patchtool.py apply       # patches/*.patch, in order
 python scripts/build.py                 # build the browser
 python scripts/build.py package         # make the release zip
 ```
+
+<br>
+
+## Adorea: browser automation AI
+
+Adorea is an AI helper that fills in job applications for you. It comes with Innocent Fox.
+
+<a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="720" alt="Adorea filling in a job application: links, work questions, written answers"></a>
+
+<sub>Adorea filling in a full job application. [Watch the full demo (31 s)](https://adorea.lientertainment.site/static/adorea/demo.mp4).</sub>
+
+- To open it, click the <img src="ifox/ui/adorea/a.png" width="16" alt="A"> button on the toolbar of a window you opened by hand.
+- It fills text, dropdowns, dates, files and written answers, for several jobs in tabs at once.
+- It needs a sign-in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). It is closed source, apart from the browser.
 
 <br>
 
