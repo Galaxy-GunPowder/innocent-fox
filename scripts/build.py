@@ -45,7 +45,20 @@ ac_add_options --disable-default-browser-agent
 """
 
 
+ACT = Path(__file__).resolve().parent.parent / "ifox" / "act"
+
+
+def copy_act():
+    """The human-like actions have one source, ifox/act: the launcher loads it from there, and
+    the browser carries a copy for add-ons (browser.ifox)."""
+    dst = SRC / "toolkit" / "components" / "ifox" / "act"
+    dst.mkdir(parents=True, exist_ok=True)
+    for name in ("act.sys.mjs", "page.js"):
+        (dst / name).write_bytes((ACT / name).read_bytes())
+
+
 def mach(*args):
+    copy_act()
     (SRC / "mozconfig").write_text(MOZCONFIG, newline="\n")
     env = dict(os.environ)
     env.update(

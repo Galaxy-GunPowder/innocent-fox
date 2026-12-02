@@ -1,0 +1,69 @@
+diff --git a/security/manager/ssl/addons-ifox.pem b/security/manager/ssl/addons-ifox.pem
+new file mode 100644
+--- /dev/null
++++ b/security/manager/ssl/addons-ifox.pem
+@@ -0,0 +1,31 @@
++-----BEGIN CERTIFICATE-----
++MIIFSzCCAzOgAwIBAgIUaxq+M6veZM6s0swmtYlXSAB6RLgwDQYJKoZIhvcNAQEL
++BQAwOzEVMBMGA1UECgwMSW5ub2NlbnQgRm94MSIwIAYDVQQDDBlJbm5vY2VudCBG
++b3ggQWRkLW9ucyBSb290MCAXDTI2MTIwMTAwMDAwMFoYDzIxMjYxMjAxMDAwMDAw
++WjA7MRUwEwYDVQQKDAxJbm5vY2VudCBGb3gxIjAgBgNVBAMMGUlubm9jZW50IEZv
++eCBBZGQtb25zIFJvb3QwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQCk
++0qH+3MfrPFcUqiRRJCAoLbrZWK77cyf61whJzQDz06DnP+OtK3etFKG7X358J4Gl
++vbRoAwnoQTaLvp7wwdzsM4K15XAnNlEhcjg3iNUUEv/Y/O36KC7PisbWguEIo+Rk
++Utsdy6i+77va+meJaYYA1J6U15mcuJAtfAJa8bv80HyN3hLkfYNNAHiOfb3fA9H2
++0aybZZwL8k6eG4rZ+KfgDvyKhMS4iXLhpc4ygv0KA2UiyVlUyBqmvWu8yJABlmTI
++FQzqEAojvtX3z7rcwDx/1DYipc0Kn1mMe0rEu3uQwzKsqDJlTwk8AmvlTRtM3Hn3
++8YBspXsFRYVsAnROI+fN6BmXKxGN8e+Px3ZrhKSbFpz5bJ6HS/eSowUmRqAMZhGl
++yonRULVdvpx8gIMH1nAUW759QKzwT7Tc/fcpJA+aFOXnyJfrnIJ17wnZnFcXZCCV
++BVyKLSv3kWhY2VA07TigPuaLa2RJ6SDdphVTg1UeSQECvkFGvLY7AZG+WLuTXyvl
++Dstwt3ybSKO5kErdlYSTG/JXAxjBVu+zSUZAbpYvdj9ovINppGiR2fT+5kQ0uYyF
++XMoUwVc7lkmIN2FNours0Z3jUaBUDjswAhOyTp/10sJ3M+oXuTxugEsCeXyIm4S4
++uFraR/ZNuoMsvJ3GdjlBBSesz/EvXSnugAOqoN+PrwIDAQABo0UwQzASBgNVHRMB
++Af8ECDAGAQH/AgEBMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUpffpwtEWR66q
++G+ZQLSqou+0vVQgwDQYJKoZIhvcNAQELBQADggIBAIc/QV05FvaSe6uS12/NZdrs
++cd1/vMXVjY31k0YRQf3V7RY1WyyVRsF6XSZd5f2XKJA8aKIXKpYOLzUxNXjZcruF
++LQ0t7ASgTrlALsUdVgpGl3pguCJjy8q5NB6ulEups7vzKzueoXDYsKEKXY0bApnI
++bArjdIcy3zyKz5k+xZ7hkicU+XJ74JHvUNFqtuNpHMTQcVdfEPYxuX5DnG/5Uger
++HRX6xyBOS1RzoJoHid6Va51CfKrcuY5mq8SxwG4/h6zbmL2xY4fy3d2ZCMUbE4fd
++GXu1/DUtP8Kb1GOeOezup6KO5rlGxrLfRxQWkggAnwhA3Jj+KLifF3znlw+MZagx
++ki8m0Vu4hHEQEjUnkVRt6im6/iJlcJ1YfCmYAWgnkIyHu4fhUpozmBpuQZm1Q20U
++MT/ANx0EjbSnhGCOWUzLRC8mIuSmD9jmzrLTXzWq9iPAXZptDb8xltdD6Sc5y86i
++0qX2LFH1dYFhIyy2xC4fzPWoCdb6sc8f9I4GFG/MR6N8TMHKMYiB5DtPB/9mrgoL
++jH8MlZR7vQi1Os9MrxmFlvsmENvpoJWG5knMhWqvAQGlGnDf1IVl2q794xO9StQF
++UlTpxpuZ6CKnWftPLs8lGyfwFjaBMZTtlQjfM0z4XdK8QTlk+Ao83H3bt3iSrCaJ
++y6Wxr2XIPlywuSMJnkpy
++-----END CERTIFICATE-----
+diff --git a/security/manager/ssl/moz.build b/security/manager/ssl/moz.build
+--- a/security/manager/ssl/moz.build
++++ b/security/manager/ssl/moz.build
+@@ -329,7 +329,8 @@
+             "tests/unit/test_signed_apps/xpcshellTestRoot2.pem",
+         ],
+     ),
+-    ("addons-public.inc", "addonsPublicRoots", ["addons-public.pem"]),
++    # Innocent Fox: our own add-on root beside Mozilla's (scripts/addon_keys.py).
++    ("addons-public.inc", "addonsPublicRoots", ["addons-public.pem", "addons-ifox.pem"]),
+     (
+         "addons-public-intermediate.inc",
+         "addonsPublicIntermediates",
+diff --git a/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs b/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs
+--- a/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs
++++ b/toolkit/mozapps/extensions/internal/XPIInstall.sys.mjs
+@@ -878,6 +878,16 @@
+       }
+ 
+       if (aCert.organizationalUnit == "Mozilla Extensions") {
++        return AddonManager.SIGNEDSTATE_PRIVILEGED;
++      }
++
++      // Innocent Fox: stamped by our own signing certificate (scripts/sign_addon.py). Only our
++      // root issues it; Mozilla's never puts this unit in a certificate.
++      if (
++        aCert.organizationalUnit == "Innocent Fox Extensions" &&
++        aCert.issuerCommonName == "Innocent Fox Add-ons Signing" &&
++        aCert.issuerOrganization == "Innocent Fox"
++      ) {
+         return AddonManager.SIGNEDSTATE_PRIVILEGED;
+       }
+ 

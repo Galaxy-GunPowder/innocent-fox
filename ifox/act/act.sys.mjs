@@ -32,6 +32,7 @@ import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
 const { IfoxAgentFactory } = ChromeUtils.importESModule("resource://gre/modules/IfoxAgent.sys.mjs");
 const agent = IfoxAgentFactory();
+agent.actor?.();   // a browser started by hand has no pipe to register it (older builds: the pipe did)
 
 const sleep = s => new Promise(r => setTimeout(r, Math.max(0, s * 1000)));
 
@@ -485,7 +486,7 @@ async function target(a) {
       } catch {}
     }
   }
-  const what = a.ref != null ? { ref: a.ref } : { sel };
+  const what = a.ref != null ? (a.world ? { ref: a.ref, world: a.world } : { ref: a.ref }) : { sel };
   return { tab: a.tab, browser, win, bc, what, label: a.ref != null ? `ref ${a.ref}` : sel };
 }
 
@@ -551,7 +552,44 @@ const apos = s => String(s || "").replace(/[’ʼ]/g, "'");
 const fold = s => apos(s).normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[đĐ]/g, "d").replace(/[øØ]/g, "o").replace(/[łŁ]/g, "l").replace(/ß/g, "ss")
   .trim().toLowerCase();
+// English addresses say one thing several ways: "Street" and "St", "California" and "CA",
+// "Fifth" and "5th", "United States" and "USA". canon() writes each the one short way, on both
+// sides, so the value and the row compare by meaning.
+const WORDS = {
+  street: "st", avenue: "ave", av: "ave", road: "rd", boulevard: "blvd", drive: "dr", lane: "ln",
+  court: "ct", place: "pl", square: "sq", terrace: "ter", parkway: "pkwy", highway: "hwy",
+  circle: "cir", trail: "trl", crescent: "cres", close: "cl", suite: "ste", apartment: "apt",
+  building: "bldg", floor: "fl", north: "n", south: "s", east: "e", west: "w", northeast: "ne",
+  northwest: "nw", southeast: "se", southwest: "sw", mount: "mt", saint: "st", fort: "ft",
+  centre: "ctr", center: "ctr", heights: "hts", junction: "jct", expressway: "expy",
+  first: "1st", second: "2nd", third: "3rd", fourth: "4th", fifth: "5th", sixth: "6th",
+  seventh: "7th", eighth: "8th", ninth: "9th", tenth: "10th",
+  usa: "us", america: "us", uk: "gb", england: "gb", britain: "gb",
+};
+const STATES = {
+  alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co",
+  connecticut: "ct", delaware: "de", florida: "fl", georgia: "ga", hawaii: "hi", idaho: "id",
+  illinois: "il", indiana: "in", iowa: "ia", kansas: "ks", kentucky: "ky", louisiana: "la",
+  maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn",
+  mississippi: "ms", missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv",
+  "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny",
+  "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok", oregon: "or",
+  pennsylvania: "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd",
+  tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va", washington: "wa",
+  "west virginia": "wv", wisconsin: "wi", wyoming: "wy", "district of columbia": "dc",
+  "united states of america": "us", "united states": "us", "united kingdom": "gb",
+  "great britain": "gb",
+};
+// Longest names first, so "west virginia" goes before "virginia".
+const PHRASES = Object.keys(STATES).sort((a, b) => b.length - a.length);
+const PHRASE_RE = new RegExp(`\\b(${PHRASES.join("|")})\\b`, "g");
+const canon = s => fold(s).replace(/\./g, "").replace(PHRASE_RE, m => STATES[m])
+  .replace(/[\p{L}\p{N}]+/gu, w => WORDS[w] ?? w);
+
 function score(text, value) {
+  return Math.max(scoreOf(text, value, fold), scoreOf(text, value, canon));
+}
+function scoreOf(text, value, fold) {
   const t = fold(flat(text)), v = fold(flat(value));
   if (!t || !v) return 0;
   if (t === v) return 1;
@@ -596,7 +634,11 @@ function firstMatch(opts, wants, ties = "refuse") {
 function matches(cur, value, whole = false) {
   const c = fold(cur), v = fold(value);
   if (!c) return false;
-  return c === v || c.includes(v) || (!whole && v.includes(c));
+  if (c === v || c.includes(v) || (!whole && v.includes(c))) return true;
+  // Short forms by whole words only: "CA" is in "Los Angeles, CA", not in "Cancun".
+  const w = s => ` ${canon(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const cw = w(cur), vw = w(value);
+  return cw === vw || cw.includes(vw) || (!whole && vw.includes(cw));
 }
 
 /** Menu rows once they stop changing (rows that arrive from the server come in waves). */
@@ -644,12 +686,31 @@ async function suggestions(T, value, expects, before) {
   await inPage(T.bc, "quiet", { quietMs: 250, deadlineMs: expects ? 2500 : 700 });
   const rows = await rowsStable(T, expects ? 3000 : 500, 300, old);
   if (!rows.length) return null;
-  const [choice] = firstMatch(rows, [value], "first");   // a half value ("Hue") reads several rows
+  let [choice] = firstMatch(rows, [value], "first");   // a half value ("Hue") reads several rows
   const shown = rows.slice(0, 5).map(r => flat(r.text));
   if (!choice) return { shown: rows.length, options: shown, note: `${rows.length} suggestions showed, none reads '${value}'` };
-  const how = await clickRow(T, choice.text);
+  // The row took when the field holds it: not the typed text, and the row's first line or all of it.
+  const stuck = async (row) => {
+    const cur = fold(await inPage(T.bc, "value", T.what));
+    const lines = String(row).split("\n").map(fold).filter(Boolean);
+    return cur !== fold(value) && (cur.includes(lines[0]) || lines.every(l => cur.includes(l)));
+  };
+  let how = await clickRow(T, choice.text), took = false, again = false;
   await inPage(T.bc, "quiet", { quietMs: 250, deadlineMs: 2000 });
-  return { picked: flat(choice.text), how, shown: rows.length, options: shown };
+  took = await stuck(choice.text);
+  if (!took) {
+    // The list redrew under the click (a late answer from the site): read it again, click again.
+    again = true;
+    const rows2 = await rowsStable(T, 3000, 300, old);
+    const [c2] = rows2.length ? firstMatch(rows2, [value], "first") : [null];
+    if (c2) {
+      how = await clickRow(T, c2.text);
+      await inPage(T.bc, "quiet", { quietMs: 250, deadlineMs: 2000 });
+      took = await stuck(c2.text);
+      choice = c2;
+    }
+  }
+  return { picked: flat(choice.text), how, took, again, shown: rows.length, options: shown };
 }
 
 /** Something put over the page mid-value (a consent wall, a session dialog): click empty page
@@ -684,6 +745,13 @@ async function fill(a) {
   };
   if (!(await enter())) return { dispatched: false, matched: null, note: `${el.coveredBy || "something"} covers the field` };
   const put = async () => {
+    if (seg) {
+      // A date field types into the part (month, day, year) the click landed on: go to the first.
+      for (let i = 0; i < 2; i++) {
+        await press({ tab: T.tab, combo: "ArrowLeft", focus: false });
+        await sleep(uniform(0.04, 0.1));
+      }
+    }
     if ((await inPage(T.bc, "value", T.what)) && !seg) {
       await press({ tab: T.tab, combo: "Control+a", focus: false });
       await sleep(uniform(0.05, 0.15));
@@ -697,8 +765,10 @@ async function fill(a) {
   let sug = null;
   if (a.suggest !== false && !seg) {
     sug = await suggestions(T, value, el.expects, before);
-    if (sug?.picked) notes.push(`picked the suggestion '${sug.picked}'${el.expects ? ` (${el.expects})` : ""}`);
+    if (sug?.picked && sug.took) notes.push(`picked the suggestion '${sug.picked}'${el.expects ? ` (${el.expects})` : ""}${sug.again ? "; the first click did not take, the second did" : ""}`);
+    else if (sug?.picked) notes.push(`clicked the suggestion '${sug.picked}' twice and the field did not take it`);
     else if (sug?.note) notes.push(sug.note);
+    else if (el.expects) notes.push(`no suggestions showed within 3 s (${el.expects}): the typed value stays`);
   }
   await pause();
   let cur = await inPage(T.bc, "value", T.what);
@@ -714,7 +784,7 @@ async function fill(a) {
       notes.push(`${was} is covering the page and a click on empty page did not put it away`);
     }
   }
-  const out = { dispatched: true, value_after: cur, matched: sug?.picked ? !!cur : matches(cur, value, true),
+  const out = { dispatched: true, value_after: cur, matched: sug?.picked ? !!sug.took : matches(cur, value, true),
                 note: notes.join(" · ") };
   if (sug?.picked) out.picked = sug.picked;
   if (sug?.options) out.options = sug.options;

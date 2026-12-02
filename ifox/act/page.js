@@ -135,7 +135,11 @@
   function elOf(t) {
     if (!t) return null;
     if (t.ref != null) {
-      const f = window.__ifoxResolve;
+      // An add-on's ref lives in its own content-script world (browser.ifox.act); a caller's
+      // own code defines __ifoxResolve in this sandbox.
+      // __ifoxWorld is on this sandbox's own global (the browser puts it there), not on window.
+      const world = typeof __ifoxWorld === "function" ? __ifoxWorld : null;
+      const f = t.world ? (r) => (world ? world(t.world, r) : null) : window.__ifoxResolve;
       const el = typeof f === "function" ? f(t.ref) : null;
       return el && el.isConnected ? el : null;
     }

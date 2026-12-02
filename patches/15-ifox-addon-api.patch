@@ -1,0 +1,261 @@
+diff --git a/toolkit/components/extensions/Extension.sys.mjs b/toolkit/components/extensions/Extension.sys.mjs
+--- a/toolkit/components/extensions/Extension.sys.mjs
++++ b/toolkit/components/extensions/Extension.sys.mjs
+@@ -189,6 +189,8 @@
+ // Permissions that are only available to privileged extensions.
+ const PRIVILEGED_PERMS = new Set([
+   "activityLog",
++  // Innocent Fox: browser.ifox, only for add-ons Innocent Fox trusts as privileged.
++  "ifox",
+   "mozillaAddons",
+   "networkStatus",
+   "telemetry",
+diff --git a/toolkit/components/ifox/IfoxAgent.sys.mjs b/toolkit/components/ifox/IfoxAgent.sys.mjs
+--- a/toolkit/components/ifox/IfoxAgent.sys.mjs
++++ b/toolkit/components/ifox/IfoxAgent.sys.mjs
+@@ -54,7 +54,13 @@
+     }
+   }
+ 
+-  start(name) {
++  // The page-side actor the actions need. Registered by the launcher pipe, or on first use by
++  // an add-on through browser.ifox (a browser started by hand has no pipe).
++  actor() {
++    if (this.actorUp) {
++      return;
++    }
++    this.actorUp = true;
+     ChromeUtils.registerWindowActor("Ifox", {
+       parent: { esModuleURI: "resource://gre/modules/IfoxParent.sys.mjs" },
+       child: { esModuleURI: "resource://gre/modules/IfoxChild.sys.mjs" },
+@@ -62,6 +68,10 @@
+       // Web pages run in "untrusted" content processes; the actor must reach them.
+       safeForUntrustedWebProcess: true,
+     });
++  }
++
++  start(name) {
++    this.actor();
+     this.pipe = Cc["@mozilla.org/ifox/pipe;1"].createInstance(Ci.nsIIfoxPipe);
+     this.pipe.open(name, {
+       QueryInterface: ChromeUtils.generateQI(["nsIIfoxPipeListener"]),
+diff --git a/toolkit/components/ifox/IfoxChild.sys.mjs b/toolkit/components/ifox/IfoxChild.sys.mjs
+--- a/toolkit/components/ifox/IfoxChild.sys.mjs
++++ b/toolkit/components/ifox/IfoxChild.sys.mjs
+@@ -4,6 +4,11 @@
+  * page globals, patched prototypes and page listeners never see it.
+  * Positions are device pixels from the top-left of this frame's viewport.
+  */
++
++const lazy = {};
++ChromeUtils.defineESModuleGetters(lazy, {
++  ExtensionContent: "resource://gre/modules/ExtensionContent.sys.mjs",
++});
+ 
+ // Keyed by document: the window object is reused when a tab navigates.
+ const sandboxes = new WeakMap();
+@@ -167,6 +172,25 @@
+         sameZoneAs: win,
+       });
+       sandboxes.set(this.document, sb);
++      // An add-on's own names for elements: browser.ifox.act({ref}) from an add-on looks the
++      // ref up with the __ifoxResolve its content script defined in its own world, and only
++      // that add-on's world (the parent passes the calling add-on's id, never the page).
++      Cu.exportFunction(
++        (id, ref) => {
++          const ctx = lazy.ExtensionContent.getContextByExtensionId(String(id), win);
++          const box = ctx?.sandbox;
++          if (!box) {
++            return null;
++          }
++          const f = Cu.evalInSandbox(
++            "typeof __ifoxResolve === 'function' ? __ifoxResolve : null",
++            box
++          );
++          return f ? f(ref) : null;
++        },
++        sb,
++        { defineAs: "__ifoxWorld" }
++      );
+     }
+     try {
+       const fn = Cu.evalInSandbox(
+diff --git a/toolkit/components/ifox/ext/ext-ifox-modules.json b/toolkit/components/ifox/ext/ext-ifox-modules.json
+new file mode 100644
+--- /dev/null
++++ b/toolkit/components/ifox/ext/ext-ifox-modules.json
+@@ -0,0 +1,8 @@
++{
++  "ifox": {
++    "url": "chrome://ifox/content/ext-ifox.js",
++    "schema": "chrome://ifox/content/ifox.json",
++    "scopes": ["addon_parent"],
++    "paths": [["ifox"]]
++  }
++}
+diff --git a/toolkit/components/ifox/ext/ext-ifox.js b/toolkit/components/ifox/ext/ext-ifox.js
+new file mode 100644
+--- /dev/null
++++ b/toolkit/components/ifox/ext/ext-ifox.js
+@@ -0,0 +1,73 @@
++/* Innocent Fox: browser.ifox, the browser's own actions for privileged add-ons.
++ *
++ * The actions are resource://gre/modules/ifox/act.sys.mjs, the same file the Python launcher
++ * loads. An add-on names a tab by its tab id and a frame by its frameId; refs are looked up in
++ * the calling add-on's own content-script world, never another add-on's.
++ */
++
++"use strict";
++
++// Loaded on first use: the getter helper names an export, and the module's export is "act".
++let act = null;
++function actions() {
++  act ??= ChromeUtils.importESModule("resource://gre/modules/ifox/act.sys.mjs").act;
++  return act;
++}
++
++// What an add-on may not set: which tab and whose refs are decided here.
++const FIXED = ["tab", "world", "frame"];
++
++function clean(args, extension, frame) {
++  const out = { ...args };
++  for (const k of FIXED) {
++    delete out[k];
++  }
++  delete out.frameId;
++  if (frame) {
++    out.frame = frame;
++  }
++  if (out.ref != null) {
++    out.ref = String(out.ref);
++    out.world = extension.id;
++  }
++  return out;
++}
++
++this.ifox = class extends ExtensionAPI {
++  getAPI(context) {
++    const { extension } = context;
++    // The permission is privileged-only (Extension.sys.mjs PRIVILEGED_PERMS); checked here too.
++    if (!extension.isPrivileged) {
++      return { ifox: {} };
++    }
++    return {
++      ifox: {
++        async act(tabId, verb, args = {}) {
++          // Unknown ids throw; a tab this add-on may not see (private windows) comes back empty.
++          const tab = extension.tabManager.get(tabId);
++          if (!tab) {
++            throw new ExtensionError(`Invalid tab ID: ${tabId}`);
++          }
++          const browser = tab.nativeTab.linkedBrowser;
++          // frameId 0 is the top page; any other is the frame's BrowsingContext id.
++          const frame = Number.isInteger(args.frameId) && args.frameId > 0 ? args.frameId : null;
++          const a = clean(args, extension, frame);
++          if (verb === "turn") {
++            a.acts = (Array.isArray(args.acts) ? args.acts : []).map(one => {
++              const f = Number.isInteger(one?.frameId) && one.frameId > 0 ? one.frameId : frame;
++              return clean(one || {}, extension, f);
++            });
++            // A ref anywhere in the turn is this add-on's.
++            a.world = extension.id;
++          }
++          a.tab = browser.browserId;
++          try {
++            return await actions().run(verb, a);
++          } catch (e) {
++            throw new ExtensionError(String(e?.message || e));
++          }
++        },
++      },
++    };
++  }
++};
+diff --git a/toolkit/components/ifox/ext/ifox.json b/toolkit/components/ifox/ext/ifox.json
+new file mode 100644
+--- /dev/null
++++ b/toolkit/components/ifox/ext/ifox.json
+@@ -0,0 +1,44 @@
++[
++  {
++    "namespace": "manifest",
++    "types": [
++      {
++        "$extend": "PermissionPrivileged",
++        "choices": [
++          {
++            "type": "string",
++            "enum": ["ifox"]
++          }
++        ]
++      }
++    ]
++  },
++  {
++    "namespace": "ifox",
++    "description": "Innocent Fox's own actions: mouse, keyboard and form filling the way a person does them, as real input. Only for add-ons Innocent Fox trusts as privileged.",
++    "permissions": ["ifox"],
++    "functions": [
++      {
++        "name": "act",
++        "type": "function",
++        "async": true,
++        "description": "Runs one action in a tab: click, hover, move, press, type, fill, select, value, upload, or turn (a list of actions in one call). Elements are named by a CSS selector (sel), or by a ref that the add-on's content script resolves with globalThis.__ifoxResolve(ref) in that frame. Resolves with what the action reports.",
++        "parameters": [
++          { "type": "integer", "name": "tabId", "minimum": 0 },
++          {
++            "type": "string",
++            "name": "verb",
++            "enum": ["click", "hover", "move", "press", "type", "fill", "select", "value", "upload", "turn"]
++          },
++          {
++            "type": "object",
++            "name": "args",
++            "optional": true,
++            "default": {},
++            "additionalProperties": { "type": "any" }
++          }
++        ]
++      }
++    ]
++  }
++]
+diff --git a/toolkit/components/ifox/ifox-ext.manifest b/toolkit/components/ifox/ifox-ext.manifest
+new file mode 100644
+--- /dev/null
++++ b/toolkit/components/ifox/ifox-ext.manifest
+@@ -0,0 +1 @@
++category webextension-modules ifox chrome://ifox/content/ext-ifox-modules.json
+diff --git a/toolkit/components/ifox/jar.mn b/toolkit/components/ifox/jar.mn
+new file mode 100644
+--- /dev/null
++++ b/toolkit/components/ifox/jar.mn
+@@ -0,0 +1,7 @@
++# Innocent Fox: browser.ifox for privileged add-ons.
++
++toolkit.jar:
++% content ifox %content/ifox/
++    content/ifox/ext-ifox-modules.json (ext/ext-ifox-modules.json)
++    content/ifox/ext-ifox.js (ext/ext-ifox.js)
++    content/ifox/ifox.json (ext/ifox.json)
+diff --git a/toolkit/components/ifox/moz.build b/toolkit/components/ifox/moz.build
+--- a/toolkit/components/ifox/moz.build
++++ b/toolkit/components/ifox/moz.build
+@@ -25,4 +25,17 @@
+     "IfoxParent.sys.mjs",
+ ]
+ 
++# The human-like actions (innocent-fox ifox/act, copied in by scripts/build.py) and
++# browser.ifox, which lets privileged add-ons call them.
++EXTRA_JS_MODULES.ifox += [
++    "act/act.sys.mjs",
++    "act/page.js",
++]
++
++EXTRA_COMPONENTS += [
++    "ifox-ext.manifest",
++]
++
++JAR_MANIFESTS += ["jar.mn"]
++
+ FINAL_LIBRARY = "xul"

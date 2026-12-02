@@ -109,3 +109,23 @@ b = Browser("shop2", proxy="https://user-NAME-country-br:pass@gate.decodo.com:10
 
 `ifox-open --name main --proxy-file decodo_proxy.txt` opens profile `main` for a person to use,
 clock set to the exit's timezone. `ifox-shortcut` (same options) puts an icon on the desktop that runs it.
+
+## From an add-on (next release)
+
+The same actions are open to add-ons as `browser.ifox.act(tabId, verb, args)`: one call per action,
+or `"turn"` with a list. Elements are named by `sel`, or by a `ref` the add-on's content script
+resolves itself:
+
+```js
+// content script: the add-on's own names, in its own world; the page never sees them
+const refs = new Map();
+globalThis.__ifoxResolve = ref => refs.get(ref) ?? null;
+
+// background
+await browser.ifox.act(tabId, "fill", { ref: "city", value: "Hue", frameId });
+```
+
+Only add-ons Innocent Fox trusts as privileged get `browser.ifox`, because the actions are real input
+and can upload files. Innocent Fox checks add-on signatures against two roots: Mozilla's, so every
+add-on from addons.mozilla.org installs as in Firefox, and ours, for add-ons stamped with
+`scripts/sign_addon.py`. Unsigned add-ons are refused, as in Firefox.
