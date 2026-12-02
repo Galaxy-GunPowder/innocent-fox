@@ -4,7 +4,7 @@
 
 <h1>Innocent Fox</h1>
 
-<p>Fully scriptable, anti-detect, anti-tracking, fingerprint perfect browser, built on Firefox.</p>
+<p>Open-source, fully scriptable, anti-detect, anti-tracking, fingerprint perfect Firefox browser with built-in browser AI.</p>
 
 <p>
   <img src="https://img.shields.io/badge/Firefox-158_%7C_159_%7C_160-2f7f99?logo=firefoxbrowser&logoColor=white" alt="Firefox 158, 159 and 160">
