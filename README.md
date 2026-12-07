@@ -26,8 +26,23 @@
 
 ## Introduction
 
-Innocent Fox is an anti-detect, anti-tracking browser, fully scriptable or used by hand, with Adorea, a built-in browser automation AI.
-It is built on Firefox 160 and passes as Firefox 158, 159 or 160.
+Innocent Fox is an anti-detect, anti-tracking Firefox you drive from Python or use by hand.
+
+| Area | What it does | |
+|---|---|:---:|
+| [Identity](#fingerprint-perfect) | Passes as official Firefox 158, 159 or 160 in 9 layers. | 0 differences |
+| [Bot checks](#test-results) | Passes the public bot and fingerprint checkers. | 6/6 |
+| [Profiles](#how-to-use) | Each keeps its own device, canvas noise, cookies and history. | 13 settings |
+| [Scripting](#scripting) | Python drives it through a private channel that pages can't see. | 2 s to start |
+| [Proxy](#major-changes) | WebRTC and DNS go through the proxy; pages stop if it drops. | 0 IP leaks |
+| [Adorea](#adorea-browser-automation-ai) | Built-in AI that turns one command into browser actions. | |
+
+### Design philosophy
+
+1. Fingerprint perfect: match official Firefox in every layer a site can read.
+2. Easy to automate: a few Python calls, sent over a channel the page can't see.
+3. No leaks: traffic goes through the proxy, or nothing loads.
+4. Proven: the results come from tests you can run yourself.
 
 <br>
 
