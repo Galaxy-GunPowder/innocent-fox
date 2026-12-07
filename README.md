@@ -33,12 +33,6 @@ It is built on Firefox 160 and passes as Firefox 158, 159 or 160.
 
 ## Test results
 
-| Result | |
-|---|:---:|
-| Differences from official Firefox 158, 159 and 160 | 0 in 23,000+ values each |
-| Public bot checkers passed | 6/6 |
-| Real IP addresses leaked through WebRTC | 0 |
-
 ### Public bot checkers
 
 Run on 21 November 2026 with the built-in default profile (Firefox 160) through a US residential proxy.
