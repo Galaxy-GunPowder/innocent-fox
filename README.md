@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="branding/fox-256.png" width="132" alt="Innocent Fox">
+<img src="branding/fox-round-256.png" width="132" alt="Innocent Fox">
 
 <h1>Innocent Fox</h1>
 
@@ -19,6 +19,10 @@
   <a href="#major-changes">Major changes</a> &nbsp;·&nbsp; <a href="#quick-start">Quick start</a> &nbsp;·&nbsp; <a href="#how-to-use">How to use</a> &nbsp;·&nbsp; <a href="#scripting">Scripting</a><br>
   <a href="#build-it-yourself">Build it yourself</a> &nbsp;·&nbsp; <a href="#adorea-browser-automation-ai">Adorea</a> &nbsp;·&nbsp; <a href="#license">License</a> &nbsp;·&nbsp; <a href="#special-thanks">Special thanks</a>
 </p>
+
+<img src="docs/images/demo.gif" width="860" alt="Innocent Fox run by a Python script: it searches Wikipedia, fills in a form, then passes three bot checkers">
+
+<sub>One script per scene: search, fill in a form, pass 3 bot checkers. Loading waits are shortened.</sub>
 
 </div>
 
@@ -136,7 +140,7 @@ All you need is a Windows 10 or 11 PC (64-bit) and Python. The browser itself in
 2. Open PowerShell and install Innocent Fox:
 
    ```
-   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.4/innocent_fox-0.2.4-py3-none-any.whl
+   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.5/innocent_fox-0.2.5-py3-none-any.whl
    ```
 
 3. Save this as `start.py`:
@@ -402,12 +406,12 @@ tab.type("#bio", text, paste=True)                         # Control+V; your cli
 | `tab.click(sel)` | moves the mouse there like a hand, then clicks |
 | `tab.type(sel, text)` | clicks the field, then types the text key by key; `speed=`, `mistakes=`, `paste=` |
 | `tab.press("Enter")` | presses a key or keys together, such as `"Control+a"` |
-| `tab.fill(sel, value)` | clicks in, clears, types; picks the matching suggestion when the field shows some; half a value works, "Hue" picks "Huế" (next release) |
-| `tab.choose(sel, value)` | picks a value in a dropdown, native or custom; `"United States\|USA"` gives other words for it (next release) |
-| `tab.value(sel)` | what a field holds now, as a person reads it (next release) |
-| `tab.turn(acts)` | a whole list of actions in one call, run by the browser one after another (next release) |
+| `tab.fill(sel, value)` | clicks in, clears, types; picks the matching suggestion when the field shows some; half a value works, "Hue" picks "Huế" |
+| `tab.choose(sel, value)` | picks a value in a dropdown, native or custom; `"United States\|USA"` gives other words for it |
+| `tab.value(sel)` | what a field holds now, as a person reads it |
+| `tab.turn(acts)` | a whole list of actions in one call, run by the browser one after another |
 | `tab.hover(sel)` | moves the mouse over it without clicking |
-| `tab.upload(sel, "C:\cv.pdf")` | chooses a file for a file button, as a person picks one (next release) |
+| `tab.upload(sel, "C:\cv.pdf")` | chooses a file for a file button, as a person picks one |
 | `tab.wait(sel)` | waits until it is on the page |
 | `tab.exists(sel)` | True or False, right away |
 | `tab.text(sel)` | its words |

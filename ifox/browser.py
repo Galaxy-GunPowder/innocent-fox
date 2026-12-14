@@ -64,6 +64,23 @@ const { act } = CU.importESModule("chrome://ifox-act/content/act.sys.mjs");
 return await act.run(args[0], args[1]);
 """
 
+# The fox at the top left, in the strip Firefox leaves empty before the first tab. Firefox drops
+# that strip in a maximized window; ours stays. Part of the window, not the page: pages can't see it.
+FOX = Path(__file__).resolve().parent / "ui" / "fox.png"       # branding/fox-1024.png cut round, 72 px
+BRAND_JS = r"""
+const [fox] = args;
+const SPACER = '#TabsToolbar > .titlebar-spacer[type="pre-tabs"]';
+const CSS = `
+  ${SPACER} { background: url("data:image/png;base64,${fox}") center / 24px no-repeat; }
+  :root[customtitlebar][sizemode="maximized"]:not([popup-window], [taskbartab], [mini-window])
+    #toolbar-menubar[autohide] ~ ${SPACER} { display: flex !important; }`;
+const brand = w => w.windowUtils.loadSheetUsingURIString("data:text/css," + encodeURIComponent(CSS),
+                                                        w.windowUtils.AUTHOR_SHEET);
+for (const w of Services.wm.getEnumerator("navigator:browser")) brand(w);
+Services.obs.addObserver(w => brand(w), "browser-delayed-startup-finished");
+return true;
+"""
+
 # Profile housekeeping only: none of these change what a page can see.
 QUIET = {
     "browser.shell.checkDefaultBrowser": False,
@@ -333,6 +350,8 @@ class Browser:
         self._reading.start()
         hello = self.call("hello", _wait=timeout)
         self.call("chrome", code=ACT_REGISTER_JS, args=[ACT.as_uri() + "/"])
+        if not self.stock:                  # stock: exactly Firefox, to compare with
+            self.call("chrome", code=BRAND_JS, args=[base64.b64encode(FOX.read_bytes()).decode()])
         if not self.addon_data and (ids := hand_addon_ids()):
             self.call("chrome", code=ADDONS_OFF, args=[ids])
         if proxy and agent_args(proxy):
