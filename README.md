@@ -20,9 +20,10 @@
   <a href="#build-it-yourself">Build it yourself</a> &nbsp;·&nbsp; <a href="#adorea-browser-automation-ai">Adorea</a> &nbsp;·&nbsp; <a href="#license">License</a> &nbsp;·&nbsp; <a href="#special-thanks">Special thanks</a>
 </p>
 
-<img src="docs/images/demo.gif" width="860" alt="Innocent Fox run by a Python script: it passes CreepJS and three bot checkers, then searches Wikipedia and fills in a form">
+<img src="docs/images/demo.gif" width="860" alt="Innocent Fox run by a Python script: it passes CreepJS and three bot checkers, shows no leak behind a proxy, then searches Wikipedia and fills in a form">
 
-<sub>One script per scene: pass 4 bot checkers, search, fill in a form. Loading waits are shortened.</sub>
+<sub>1. Bot checks &nbsp;·&nbsp; 2. Proxy leak test &nbsp;·&nbsp; 3. Search &nbsp;·&nbsp; 4. Fill in a form<br>
+Loading waits are shortened.</sub>
 
 </div>
 
