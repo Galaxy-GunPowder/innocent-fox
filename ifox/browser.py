@@ -25,7 +25,7 @@ from pathlib import Path
 
 from . import fingerprint as fp
 from . import human
-from .network import agent_args, proxy_prefs
+from .network import agent_args, direct_prefs, proxy_prefs
 from .pipe import PipePair
 from . import profile as pf
 from . import install
@@ -312,7 +312,7 @@ class Browser:
         page = versions.merge(fp.prefs(fingerprint, hidden) if fingerprint else {}, shown)
         all_prefs = {**QUIET, **({"browser.startup.page": 3} if restore else {}),
                      **PERF, **(FRONT if front else {}), **page,
-                     **(proxy_prefs(proxy) if proxy else {}),
+                     **(proxy_prefs(proxy) if proxy else direct_prefs()),
                      "ifox.typist": json.dumps(self.typist.spec()),
                      **({"ifox.addon_data": str(addon_data)} if addon_data else {}), **s["prefs"]}
         # Rewritten on every start, so a pref changed in the code reaches old profiles too.

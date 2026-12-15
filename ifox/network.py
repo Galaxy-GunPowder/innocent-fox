@@ -119,6 +119,31 @@ def proxy_prefs(proxy):
     return out
 
 
+# Stock Firefox values of every pref proxy_prefs sets. Firefox keeps a user.js pref in
+# prefs.js after user.js drops it, so a run without a proxy writes these back; else the
+# last proxy (or its dead local port) stays and the profile has no internet.
+DIRECT_PREFS = {
+    "network.proxy.type": 5,              # this computer's settings
+    "network.proxy.no_proxies_on": "",
+    "network.proxy.failover_direct": True,
+    "network.proxy.allow_bypass": True,
+    "media.peerconnection.ice.proxy_only": False,
+    "network.dns.disablePrefetch": False,
+    "network.http.http3.enable": True,
+    "network.proxy.socks5_remote_dns": True,
+    "network.proxy.socks_remote_dns": False,
+    "network.proxy.http": "", "network.proxy.http_port": 0,
+    "network.proxy.ssl": "", "network.proxy.ssl_port": 0,
+    "network.proxy.socks": "", "network.proxy.socks_port": 0,
+    "network.proxy.socks_version": 5,
+}
+
+
+def direct_prefs():
+    """Prefs for a run without a proxy: undo whatever an earlier proxy run left."""
+    return dict(DIRECT_PREFS)
+
+
 def agent_args(proxy):
     """Arguments for the agent's proxy command, or None when prefs are enough."""
     p = parse(proxy) if isinstance(proxy, str) else proxy
