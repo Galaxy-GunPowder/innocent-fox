@@ -14,6 +14,7 @@ own tabs. Stays running until the window is closed. Errors open a message box.
 import argparse
 import ctypes
 import queue
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -64,6 +65,8 @@ class Desk:
         b = Browser(name, addon_data=sidebar.ADDON_DATA, **run)
         b.on_event = self.on_event
         sidebar.install(b, show=show, welcome=True, session=self.sessions.get(sidebar.ADOREA_ID))
+        # Beside the open window, never before it: a newer Adorea is fetched for the next window.
+        threading.Thread(target=sidebar.update_adorea, args=(b,), daemon=True).start()
         return b
 
     def serve(self, b):

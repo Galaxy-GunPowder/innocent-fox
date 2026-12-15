@@ -10,8 +10,10 @@ short introduction in the sidebar with Install and Load. The add-on is a normal
 Firefox add-on stamped with our key (privileged: it may use browser.ifox). It
 ships inside the browser download (addons/ beside firefox.exe); that copy, or a
 newer one downloaded or loaded, is kept in HOME/addons, and every window opened
-by hand runs that one file, whatever the profile. Its data (settings, profiles, résumés) is kept
-in HOME/addon-data, not in any profile, and its sign-in in memory only.
+by hand runs that one file, whatever the profile. After the window opens, a newer
+version on our site replaces that file, and the next window runs it (update_adorea).
+Its data (settings, profiles, résumés) is kept in HOME/addon-data, not in any
+profile, and its sign-in in memory only.
 (Firefox's own app-wide add-on folder is not used: release builds refuse add-ons
 placed there, a guard against software dropping add-ons in, and it stays on.)
 
@@ -23,6 +25,8 @@ Profiles live here in Python, so the browser never reads a profile file.
 import json
 import os
 import shutil
+import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -41,6 +45,9 @@ ADDON_DATA = HOME / "addon-data"
 # The Adorea add-on alone, never a second browser. /static/ passes our edge without its check.
 ADOREA_URL = os.environ.get("IFOX_ADOREA_URL",
                             "https://adorea.lientertainment.site/static/adorea/download/adorea.xpi")
+# What the last update check saw on the site: {size, version, time}, plus the last failure if any.
+CHECKED = ADDONS / "adorea.checked.json"
+LOOK_AGAIN = 7 * 24 * 3600      # a file of the same size is still downloaded and read this often
 
 # Our pages, in the sidebar or in tabs (chrome:// tabs run in this process).
 PAGES = """
@@ -156,6 +163,14 @@ if (!r.ok) return { ok: false, status: r.status };
 const bytes = new Uint8Array(await r.arrayBuffer());
 await win.IOUtils.write(path, bytes);
 return { ok: true, size: bytes.length };
+"""
+
+# The size of the file on the site, without downloading it: the site sends no version, date or ETag.
+SIZE = """
+let r;
+try { r = await win.fetch(args[0], { method: "HEAD", cache: "no-store", credentials: "omit" }); }
+catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+return { ok: r.ok, status: r.status, size: Number(r.headers.get("content-length")) || 0 };
 """
 
 
@@ -394,10 +409,11 @@ def save_changes(name, changes):
 
 # Adorea add-on
 
-def _take(b, tmp):
+def _take(b, tmp, newer=False):
     """Check a downloaded or chosen file and keep it as THE Adorea copy. It must be Adorea, carry a
     stamp, and be privileged: stamped by us, not merely by Mozilla. Nothing is installed here: the
-    window reopens and runs it from the kept file (START), as every window by hand does."""
+    window reopens and runs it from the kept file (START), as every window by hand does.
+    newer = keep it only if its version is above the kept one's."""
     try:
         with zipfile.ZipFile(tmp) as z:
             names = set(z.namelist())
@@ -415,16 +431,19 @@ def _take(b, tmp):
         raise ValueError("That file is not Adorea: it is another add-on")
     if not r.get("privileged"):
         raise ValueError("That Adorea file is not signed by Innocent Fox, so it can't act on pages")
+    if newer and _version(tmp) <= _version(ADOREA):
+        return r
     ADDONS.mkdir(parents=True, exist_ok=True)
     os.replace(tmp, ADOREA)
     return r
 
 
-def download_adorea(b):
-    """Fetch Adorea from our server through the browser, check it, keep it."""
+def download_adorea(b, newer=False):
+    """Fetch Adorea from our server through the browser, check it, keep it (newer: see _take)."""
     ADDONS.mkdir(parents=True, exist_ok=True)
-    tmp = ADDONS / "adorea.download"
-    tmp.unlink(missing_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix="adorea.download.", dir=ADDONS)     # its own name: two windows may download
+    os.close(fd)
+    tmp = Path(tmp)
     try:
         r = b.call("chrome", code=FETCH, args=[ADOREA_URL, str(tmp)], _wait=180)
         if not r.get("ok"):
@@ -433,9 +452,43 @@ def download_adorea(b):
             raise ValueError("Adorea download failed: " + (r.get("error") or f"the server answered {r.get('status')}"))
         if tmp.read_bytes()[:2] != b"PK":           # a web page, not the add-on
             raise ValueError("The Adorea download isn't available yet; load an add-on file instead")
-        return _take(b, tmp)
+        return _take(b, tmp, newer)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _checked():
+    try:
+        seen = json.loads(CHECKED.read_text(encoding="utf-8"))
+        return seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def update_adorea(b):
+    """A newer Adorea on the site becomes the kept file; the next window runs it (START).
+    Windows opened by hand call this on a thread of its own, after they are open (desktop.py).
+    The file is downloaded only when its size changed since the last look, the kept copy is older
+    than what was seen then, or a week passed. Any failure leaves the kept copy as it is, is
+    noted in CHECKED, and is tried again at the next launch. Never raises."""
+    if not ADOREA.exists():                     # not installed: the Install button's job
+        return
+    seen = _checked()
+    try:
+        site = b.call("chrome", code=SIZE, args=[ADOREA_URL], _wait=60)
+        if not site.get("ok"):
+            raise ValueError(site.get("error") or f"the server answered {site.get('status')}")
+        if (seen.get("size") == site["size"] and 0 <= time.time() - seen.get("time", 0) < LOOK_AGAIN
+                and tuple(seen.get("version", ())) <= _version(ADOREA)):
+            return
+        r = download_adorea(b, newer=True)
+        seen = {"size": site["size"], "version": [int(x) for x in r["version"].split(".")], "time": time.time()}
+    except Exception as e:
+        seen = {**seen, "error": f"{time.ctime()}: {e}"}
+    try:
+        CHECKED.write_text(json.dumps(seen), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def load_adorea(b, path):
