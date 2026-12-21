@@ -125,7 +125,7 @@ Run it yourself: `python tests/identity/compare.py 158.0.1 --assemble ours --run
 - Windows
   - A driven window never steals focus from your other programs, yet pages see it as in front
 - Adorea
-  - The A button on the toolbar opens [Adorea](#adorea-browser-automation-ai), a browser automation AI
+  - The Adorea button on the toolbar opens [Adorea](#adorea-browser-automation-ai), a browser automation AI
   - On a web page it opens as a small window that stays on top, beside the page
   - It comes with the browser: one copy serves every profile, and its data follows you between them
   - It runs only in windows you open by hand; scripted runs never load it
@@ -466,7 +466,7 @@ Adorea applies for jobs with you, inside the browser.
 | Letter generation | Paste a job post, pick a résumé, edit the letter or email. | **50**<br>letters or emails a day, free |
 | Autofill | Fills text boxes, dropdowns, uploads and written answers; you check and submit. | **12**<br>fields filled in the demo |
 
-- Click the <img src="ifox/ui/adorea/a.png" width="16" alt="A"> button on the toolbar of a window you opened by hand. On a job page it opens beside the page.
+- Click the <img src="ifox/ui/adorea/a.png" width="16" alt="Adorea"> Adorea button on the toolbar of a window you opened by hand. On a job page it opens beside the page.
 - Sign in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). Adorea is closed source, apart from the browser.
 
 <br>

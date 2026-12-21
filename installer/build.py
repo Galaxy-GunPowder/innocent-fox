@@ -1,7 +1,7 @@
 """One Windows file that installs Innocent Fox with Adorea in it: no Python, no terminal, no admin.
 
   python installer/build.py --addon path/to/adorea.xpi     (a signed copy, the current version)
-  python installer/build.py --addon ... --icon other.ico
+  python installer/build.py --addon ... --setup-icon other.ico
 
 Takes the released browser zip named by ifox/install.py (BROWSER_VERSION), the ifox package from
 this folder, and the Python runtime running this script. Needs NSIS (mach bootstrap's copy).
@@ -95,7 +95,8 @@ def stage(to, version, addon, icon):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--addon", type=Path, required=True, help="the signed Adorea .xpi to ship")
-    ap.add_argument("--icon", type=Path, default=ROOT / "branding" / "fox.ico", help="setup, shortcuts and the apps list")
+    ap.add_argument("--icon", type=Path, default=ROOT / "branding" / "fox.ico", help="shortcuts and the apps list: the same as the browser's own window")
+    ap.add_argument("--setup-icon", type=Path, default=ROOT / "branding" / "adorea.ico", help="the downloaded file")
     ap.add_argument("--version", help="for update tests; default: pyproject.toml's")
     ap.add_argument("--out", type=Path, help="for tests: this file, and no latest.json")
     ap.add_argument("--fast", action="store_true", help="for tests: quick compression, a larger file")
@@ -109,7 +110,7 @@ def main():
     size = sum(p.stat().st_size for p in files.rglob("*") if p.is_file())
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([str(NSIS), "/V2", f"/DVERSION={version}", f"/DSTAGE={files}", f"/DOUT={out}",
-                    f"/DICON={a.icon.resolve()}", f"/DPLUGINS={PLUGINS}", f"/DSIZE_KB={size >> 10}",
+                    f"/DICON={a.setup_icon.resolve()}", f"/DPLUGINS={PLUGINS}", f"/DSIZE_KB={size >> 10}",
                     *(["/DFAST"] if a.fast else []),
                     str(HERE / "setup.nsi")], check=True)
     shutil.rmtree(files)
