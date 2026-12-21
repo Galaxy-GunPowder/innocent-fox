@@ -203,6 +203,7 @@ Test case: sign up for an account on a real site, by script and by AI.
 |---|---|---|
 | 10.0 | Assembled versions: one 160 build shows 158 or 159 through `ifox.compat.*` switches; only lab-verified versions are offered | done, patch 12 + ifox/versions.json |
 | 10.1 | Package a portable zip: browser, tunnel, launcher | scripts |
+| 10.1b | One Windows installer with Adorea in it: no Python, no admin prompt, updates itself, uninstalls clean | done, `installer/build.py`, `tests/installer/run_installer.py` |
 
 ## 11. Adorea built in (from 2026-11-24)
 

@@ -136,13 +136,23 @@ Every change, with how it was made: [full list](docs/build-list.md).
 
 ## Quick start
 
-All you need is a Windows 10 or 11 PC (64-bit) and Python. The browser itself installs on its own.
+### Download it
+
+**[Download Innocent Fox with Adorea for Windows](https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.7/InnocentFox-Setup-0.2.7.exe)** (108 MB, Windows 10 or 11, 64-bit)
+
+1. Open the file. The browser installs and starts by itself, without Python or an admin prompt.
+2. If Windows shows a blue warning, press More info, then Run anyway: the file is not code-signed yet.
+3. Updates install by themselves when you close the window. Remove it in Settings, Apps.
+
+### Script it with Python
+
+You need a Windows 10 or 11 PC (64-bit) and Python. The browser itself installs on its own.
 
 1. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/). On the installer's first screen, tick "Add python.exe to PATH".
 2. Open PowerShell and install Innocent Fox:
 
    ```
-   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.6/innocent_fox-0.2.6-py3-none-any.whl
+   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.7/innocent_fox-0.2.7-py3-none-any.whl
    ```
 
 3. Save this as `start.py`:

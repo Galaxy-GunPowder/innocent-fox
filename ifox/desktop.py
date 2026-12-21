@@ -22,7 +22,7 @@ from pathlib import Path
 from . import fingerprint as fp
 from . import profile as pf
 from . import sidebar
-from .browser import PROFILES, Browser
+from .browser import PROFILES, Browser, BrowserClosed, IfoxError
 from .network import Proxy, parse
 
 LOG = PROFILES.parent / "desktop.log"
@@ -64,7 +64,13 @@ class Desk:
                 run["proxy"] = self.proxy       # this run only, as before
         b = Browser(name, addon_data=sidebar.ADDON_DATA, **run)
         b.on_event = self.on_event
-        sidebar.install(b, show=show, welcome=True, session=self.sessions.get(sidebar.ADOREA_ID))
+        try:
+            sidebar.install(b, show=show, welcome=True, session=self.sessions.get(sidebar.ADOREA_ID))
+        except IfoxError:
+            if not b.left(10):
+                raise
+            b.close()
+            raise BrowserClosed("the window was closed before it was ready") from None
         # Beside the open window, never before it: a newer Adorea is fetched for the next window.
         threading.Thread(target=sidebar.update_adorea, args=(b,), daemon=True).start()
         return b
@@ -118,6 +124,8 @@ class Desk:
         while name:
             try:
                 b = self.b = self.open(name, first, show, window)
+            except BrowserClosed:                    # the person closed it already: nothing went wrong
+                return
             except Exception as e:
                 if last and last != name:            # back to the profile that was open
                     self.error = f"{name} did not open: {e}"

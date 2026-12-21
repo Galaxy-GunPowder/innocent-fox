@@ -90,6 +90,8 @@ QUIET = {
     # Firefox's own profile switcher starts plain Firefox profiles itself, outside the launcher:
     # no fingerprint, no proxy, the real IP. Innocent Fox's Profile button replaces it.
     "browser.profiles.enabled": False,
+    # Nor does it put "Innocent Fox Private Browsing" in the Start menu: same reason, and nothing removes it.
+    "browser.privacySegmentation.createdShortcut": True,
     "datareporting.policy.dataSubmissionEnabled": False,
     "toolkit.telemetry.reportingpolicy.firstRun": False,
     # Background calls no page can see. Stock Firefox makes 33 on an idle blank
@@ -167,6 +169,10 @@ FRONT = {
 
 class IfoxError(RuntimeError):
     pass
+
+
+class BrowserClosed(IfoxError):
+    """The browser quit by itself while it was starting: a person closed its window."""
 
 
 class LoadError(IfoxError):
@@ -336,8 +342,11 @@ class Browser:
         _open.add(self)
         try:
             self._start(proxy, match_exit and not stock, timeout)
-        except BaseException:
+        except BaseException as e:
+            left = isinstance(e, IfoxError) and self.left(3)
             self.close()
+            if left:
+                raise BrowserClosed("the browser was closed while it was starting") from None
             raise
 
     def _start(self, proxy, match_exit, timeout):
@@ -384,6 +393,17 @@ class Browser:
         # The start tab is still blank and unused. With restore, Firefox replaces it with the
         # profile's last tabs (or a chrome:// blank tab), so open() uses a new tab instead.
         self._fresh = not self.restore
+
+    def left(self, seconds):
+        """True if the browser quits by itself, cleanly, within this time: closed, not crashed."""
+        reading = getattr(self, "_reading", None)
+        if not reading:
+            return False
+        reading.join(seconds)
+        try:
+            return not reading.is_alive() and self.proc.wait(seconds) == 0
+        except subprocess.TimeoutExpired:
+            return False
 
     # Plumbing
 

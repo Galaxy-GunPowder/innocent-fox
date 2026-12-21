@@ -13,6 +13,7 @@ ships inside the browser download (addons/ beside firefox.exe); that copy, or a
 newer one downloaded or loaded, is kept in HOME/addons, and every window opened
 by hand runs that one file, whatever the profile. After the window opens, a newer
 version on our site replaces that file, and the next window runs it (update_adorea).
+Only the very first launch asks the site before Adorea starts, so it runs the current one at once.
 Its data (settings, profiles, résumés) is kept in HOME/addon-data, not in any
 profile, and its sign-in in memory only.
 (Firefox's own app-wide add-on folder is not used: release builds refuse add-ons
@@ -27,6 +28,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -51,6 +53,7 @@ ADOREA_URL = os.environ.get("IFOX_ADOREA_URL",
 # What the last update check saw on the site: {size, version, time}, plus the last failure if any.
 CHECKED = ADDONS / "adorea.checked.json"
 LOOK_AGAIN = 7 * 24 * 3600      # a file of the same size is still downloaded and read this often
+FIRST_WAIT = 15                 # seconds the very first launch waits for the site's copy
 
 # Our pages, in the sidebar or in tabs (chrome:// tabs run in this process).
 PAGES = """
@@ -225,7 +228,11 @@ def install(b, show="", welcome=False, session=None):
     newer one downloaded or loaded. session = its sign-in from the last window, handed back
     (memory only). welcome = open the welcome page in front (every launch by hand)."""
     addon = None
-    take_bundled(b.binary)
+    fresh = not ADOREA.exists()
+    if take_bundled(b.binary) and fresh:            # slow or offline: the shipped copy runs, the next launch updates
+        t = threading.Thread(target=update_adorea, args=(b,), daemon=True)
+        t.start()
+        t.join(FIRST_WAIT)
     if ADOREA.exists():
         addon = b.call("chrome", code=START, args=[str(ADOREA), ADOREA_ID, session], _wait=120)
         if not addon.get("ok"):

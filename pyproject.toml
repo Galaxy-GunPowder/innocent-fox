@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "innocent-fox"
-version = "0.2.6"
+version = "0.2.7"
 description = "Open-source, fully scriptable, anti-detect, anti-tracking Firefox browser. Comes with Adorea, a built-in browser automation AI. Each profile is one identity (device, Firefox version, proxy, location), driven from Python over a private pipe."
 readme = "docs/scripting.md"
 requires-python = ">=3.10"
