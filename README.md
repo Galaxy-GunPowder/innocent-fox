@@ -445,16 +445,19 @@ python scripts/build.py package         # make the release zip
 
 ## Adorea: browser automation AI
 
-Browser automation AI built on breakthrough technology. It turns your commands into browser actions, such as filling in forms and applications.
-It comes with Innocent Fox.
+Adorea applies for jobs with you, inside the browser.
 
-<a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="720" alt="Adorea filling in a long form: links, dropdowns, written answers"></a>
+<a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="860" alt="A letter written from a job post, then a job form filled beside the Adorea window"></a>
 
-<sub>Adorea filling in a long form from one command. [Watch the full demo (31 s)](https://adorea.lientertainment.site/static/adorea/demo.mp4).</sub>
+<sub>The real product and the real AI, with a made-up company and applicant; parts are sped up and labeled on screen. [Watch it in full size (46 s)](https://adorea.lientertainment.site/static/adorea/browser-demo.mp4)</sub>
 
-- To open it, click the <img src="ifox/ui/adorea/a.png" width="16" alt="A"> button on the toolbar of a window you opened by hand.
-- It fills text, dropdowns, dates, files and written answers, for several tasks in tabs at once.
-- It needs a sign-in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). It is closed source, apart from the browser.
+| Feature | What it does | Number |
+| --- | --- | --- |
+| Letter generation | Paste a job post, pick a résumé, edit the letter or email. | **50**<br>letters or emails a day, free |
+| Autofill | Fills text boxes, dropdowns, uploads and written answers; you check and submit. | **12**<br>fields filled in the demo |
+
+- Click the <img src="ifox/ui/adorea/a.png" width="16" alt="A"> button on the toolbar of a window you opened by hand. On a job page it opens beside the page.
+- Sign in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). Adorea is closed source, apart from the browser.
 
 <br>
 
