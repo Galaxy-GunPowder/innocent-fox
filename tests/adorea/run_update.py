@@ -3,7 +3,7 @@
 Opens real windows the way ifox-open does (Desk), headless, in a throwaway IFOX_HOME, against a
 local server standing in for our site. Needs signed Adorea files (closed, not in this repo).
   python tests/adorea/run_update.py --addons path/to/dist
-Covers: newer, same, older, same size but newer, bad files, offline, a slow site, scripted runs.
+Covers: the open window switching to an update, newer, same, older, same size but newer, bad files, offline, a slow site, scripted runs.
 Does not cover: the live site, a proxy, a run with no Adorea kept.
 """
 import argparse
@@ -84,6 +84,9 @@ def check(name, ok, got=""):
     print(f"  {'ok  ' if ok else 'FAIL'} {name}" + (f"  [{got}]" if not ok else ""), flush=True)
 
 
+NOW = [None]       # the version the last window runs once its update check ended
+
+
 def window(wait=True):
     """One window opened by hand: the Adorea version it runs, after its update check ended."""
     finished.clear()
@@ -94,6 +97,8 @@ def window(wait=True):
         running = b.call("chrome", code=VERSION, args=[sidebar.ADOREA_ID])
         if wait and not finished.wait(60):
             check("the update check ended", False)
+        if wait:
+            NOW[0] = b.call("chrome", code=VERSION, args=[sidebar.ADOREA_ID])
     finally:
         b.close()
     return running, early
@@ -118,6 +123,7 @@ def after(kept, first, then, gets=None):
     """Two launches: what each ran, what is kept, what was downloaded."""
     got, _ = window()
     check(f"this window runs {first}", got == first, got)
+    check(f"after its update check, the same window runs {then}", NOW[0] == then, NOW[0])
     n = asked.count("GET")
     if gets is not None:
         check(f"downloads: {gets}", n == gets, n)

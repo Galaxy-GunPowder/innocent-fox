@@ -12,7 +12,7 @@ Firefox add-on stamped with our key (privileged: it may use browser.ifox). It
 ships inside the browser download (addons/ beside firefox.exe); that copy, or a
 newer one downloaded or loaded, is kept in HOME/addons, and every window opened
 by hand runs that one file, whatever the profile. After the window opens, a newer
-version on our site replaces that file, and the next window runs it (update_adorea).
+version on our site replaces that file, and the open window switches to it (update_adorea).
 Only the very first launch asks the site before Adorea starts, so it runs the current one at once.
 Its data (settings, profiles, résumés) is kept in HOME/addon-data, not in any
 profile, and its sign-in in memory only.
@@ -488,7 +488,8 @@ def _checked():
 
 
 def update_adorea(b):
-    """A newer Adorea on the site becomes the kept file; the next window runs it (START).
+    """A newer Adorea on the site becomes the kept file, and this window switches it on at once
+    (owner, 2026-12-22: the first window after a release used to run the old one until reopened).
     Windows opened by hand call this on a thread of its own, after they are open (desktop.py).
     The file is downloaded only when its size changed since the last look, the kept copy is older
     than what was seen then, or a week passed. Any failure leaves the kept copy as it is, is
@@ -505,12 +506,57 @@ def update_adorea(b):
             return
         r = download_adorea(b, newer=True)
         seen = {"size": site["size"], "version": [int(x) for x in r["version"].split(".")], "time": time.time()}
+        switch_on(b)
     except Exception as e:
         seen = {**seen, "error": f"{time.ctime()}: {e}"}
     try:
         CHECKED.write_text(json.dumps(seen), encoding="utf-8")
     except OSError:
         pass
+
+
+# Adorea's own tabs in every window: [url, selected]. Firefox closes them when the add-on is replaced.
+OWN_TABS = """
+const p = win.WebExtensionPolicy.getByID(args[0]);
+if (!p) return [];
+const pre = `moz-extension://${p.mozExtensionHostname}/`, out = [];
+for (const w of Services.wm.getEnumerator("navigator:browser")) {
+  for (const t of w.gBrowser.tabs) {
+    const u = t.linkedBrowser.currentURI.spec;
+    if (u.startsWith(pre)) out.push([u, t === w.gBrowser.selectedTab]);
+  }
+}
+return out;
+"""
+REOPEN = """
+const open = new Set();
+for (const w of Services.wm.getEnumerator("navigator:browser")) {
+  for (const t of w.gBrowser.tabs) open.add(t.linkedBrowser.currentURI.spec);
+}
+let n = 0;
+for (const [u, selected] of args[0]) {
+  if (open.has(u)) continue;
+  const t = win.gBrowser.addTrustedTab(u, { inBackground: !selected });
+  if (selected) win.gBrowser.selectedTab = t;
+  n++;
+}
+return n;
+"""
+
+
+def switch_on(b):
+    """The kept Adorea runs in this open window now. START installs it over the running copy when
+    the versions differ, and does nothing when they match. The sign-in survives: it lives in the
+    browser (ifox/store.sys.mjs), not in the add-on. Firefox closes the add-on's own tabs as it
+    replaces it, so they open again on the new version; a floating window is not reopened.
+    Raises when the window refuses it; the kept file still runs in the next window."""
+    tabs = b.call("chrome", code=OWN_TABS, args=[ADOREA_ID])
+    r = b.call("chrome", code=START, args=[str(ADOREA), ADOREA_ID, None], _wait=120)
+    if not r.get("ok"):
+        raise ValueError(f"the new Adorea did not switch on in this window ({r.get('error')})")
+    if tabs:
+        b.call("chrome", code=REOPEN, args=[tabs])
+    return r
 
 
 def load_adorea(b, path):
