@@ -5,8 +5,9 @@ the two buttons do. Scripted Browser() runs never get it.
 Profile: a page in its own tab. Pick a profile, change its settings, run it
 (the window reloads with that profile), make a new one, wipe one's history.
 It is a tab, not a sidebar, so the page beside it keeps its full width.
-Adorea (the "A" button): Adorea's own tab once its add-on is in, otherwise a
-short introduction in the sidebar with Install and Load. The add-on is a normal
+Adorea (the "A" button): once its add-on is in, a small window that stays on top
+of the web page in front (description, résumé, autofill), or Adorea's own tab
+when no web page is in front; otherwise a short introduction in the sidebar with Install and Load. The add-on is a normal
 Firefox add-on stamped with our key (privileged: it may use browser.ifox). It
 ships inside the browser download (addons/ beside firefox.exe); that copy, or a
 newer one downloaded or loaded, is kept in HOME/addons, and every window opened
@@ -42,6 +43,8 @@ ADOREA_ID = "adorea@lientertainment.site"
 ADDONS = HAND_ADDONS
 ADOREA = ADDONS / f"{ADOREA_ID}.xpi"
 ADDON_DATA = HOME / "addon-data"
+# Adorea's floating window: the A button opens it, always on top, when a web page is in front.
+FLOAT = "ifox/float.html"
 # The Adorea add-on alone, never a second browser. /static/ passes our edge without its check.
 ADOREA_URL = os.environ.get("IFOX_ADOREA_URL",
                             "https://adorea.lientertainment.site/static/adorea/download/adorea.xpi")
@@ -99,7 +102,11 @@ def adorea_panel(addon=None):
     intro = {"id": "adorea", "label": "Adorea", "heading": "Adorea", "tooltip": "Adorea: fills job applications for you",
              "folder": (UI / "adorea").as_uri() + "/", "page": "intro.html", "icon": "a.png"}
     if addon and addon.get("ok"):
-        return {**intro, "tooltip": "Adorea", "tab": True, "url": f"moz-extension://{addon['host']}/sidepanel.html"}
+        base = f"moz-extension://{addon['host']}"
+        panel = {**intro, "tooltip": "Adorea", "tab": True, "url": f"{base}/sidepanel.html"}
+        if _has(ADOREA, FLOAT):                             # Adorea 0.1.4 and newer
+            panel.update(float=f"{base}/{FLOAT}", tooltip="Adorea: fill this page")
+        return panel
     return intro
 
 
@@ -172,6 +179,14 @@ try { r = await win.fetch(args[0], { method: "HEAD", cache: "no-store", credenti
 catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 return { ok: r.ok, status: r.status, size: Number(r.headers.get("content-length")) || 0 };
 """
+
+
+def _has(path, name):
+    try:
+        with zipfile.ZipFile(path) as z:
+            return name in z.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return False
 
 
 #: The welcome page: in front each time the browser is launched by hand, a profile switch included.

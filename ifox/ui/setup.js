@@ -4,7 +4,8 @@
 // a page of ours to open in a tab now or "", e.g. the welcome page]).
 // Each panel: {id, label (button), heading (sidebar), tooltip, folder (file URL ending in /), page, icon,
 // tab (true: the page opens in its own tab, not the sidebar), bare (true: the page draws its own header),
-// url (optional: the tab shows this address instead, e.g. an add-on's own page)}.
+// url (optional: the tab shows this address instead, e.g. an add-on's own page),
+// float (optional: on a web page the button opens this address in a small window that stays on top)}.
 // Its folder is registered as chrome://<id>/content/ for this run only: websites
 // can't load or see it, and nothing is written to the profile but the buttons' place.
 // Innocent Fox ships one panel, Profiles; add-on packs bring their own.
@@ -65,8 +66,71 @@ function openOurs(w, url) {
   });
 }
 
-// A registration lasts only while its handle lives: kept on the agent, which lives as long as the browser.
+// The agent lives as long as the browser: what must outlast this script is kept on it.
 const agent = ChromeUtils.importESModule("resource://gre/modules/IfoxAgent.sys.mjs").IfoxAgentFactory();
+
+// The floating window: beside the browser window where the screen has room, else over the page's
+// right edge. It stays on top of every window and can be moved, resized and minimized.
+const FLOAT_W = 396, FLOAT_H = 720;
+
+function floatPlace(w) {
+  const s = w.screen, page = w.gBrowser.selectedBrowser.getBoundingClientRect();
+  const left = w.screenX, right = w.screenX + w.outerWidth;
+  const end = s.availLeft + s.availWidth;
+  let x = right;
+  if (end - right < FLOAT_W) x = left - s.availLeft >= FLOAT_W ? left - FLOAT_W : Math.min(right, end) - FLOAT_W - 24;
+  const y = Math.max(s.availTop, w.mozInnerScreenY + page.top + 12);
+  const h = Math.max(420, Math.min(FLOAT_H, s.availTop + s.availHeight - y - 12));
+  return `left=${Math.round(x)},top=${Math.round(y)},outerWidth=${FLOAT_W},outerHeight=${Math.round(h)}`;
+}
+
+function openFloat(w, url) {
+  const had = agent.ifoxFloat;
+  if (had && !had.closed) {
+    if (had.windowState === had.STATE_MINIMIZED) had.restore();
+    had.focus();
+    return;
+  }
+  const make = (id, iface) => Cc[id].createInstance(Ci[iface]);
+  const str = make("@mozilla.org/supports-string;1", "nsISupportsString");
+  str.data = url;
+  const popup = make("@mozilla.org/hash-property-bag;1", "nsIWritablePropertyBag2");
+  popup.setPropertyAsBool("web-extension-popup-window", true);
+  // browser.xhtml's arguments, as Firefox's own windows.create passes them for an add-on's popup.
+  const list = make("@mozilla.org/array;1", "nsIMutableArray");
+  for (const a of [str, popup, null, null, null, null, null, null,
+                   Services.scriptSecurityManager.getSystemPrincipal(),
+                   make("@mozilla.org/supports-PRBool;1", "nsISupportsPRBool"), null]) list.appendElement(a);
+  const f = Services.ww.openWindow(null, "chrome://browser/content/browser.xhtml", "_blank",
+    "chrome,alwaysontop,dialog,resizable,minimizable,titlebar,close,suppressinitialfullscreen," + floatPlace(w), list);
+  agent.ifoxFloat = f;
+  f.addEventListener("DOMContentLoaded", () => {
+    const root = f.document.documentElement;
+    // Not a browser window to anything that looks for one: the launcher, tabs an add-on lists.
+    root.setAttribute("windowtype", "ifox:float");
+    root.removeAttribute("persist");             // its place never becomes the browser window's
+  }, { once: true });
+  f.addEventListener("load", () => f.setTimeout(() => {
+    try { SessionStore.maybeDontRestoreTabs(f); } catch {}     // a crash doesn't bring it back
+    f.focus();
+  }, 0), { once: true });
+}
+
+// It goes with the last browser window: it would keep the browser running alone.
+const closeFloat = () => { const f = agent.ifoxFloat; if (f && !f.closed) f.close(); };
+for (const topic of ["browser-lastwindow-close-granted", "quit-application-granted"]) Services.obs.addObserver(closeFloat, topic);
+Services.obs.addObserver(w => {
+  if (w !== agent.ifoxFloat && ![...Services.wm.getEnumerator("navigator:browser")].some(x => x !== w && !x.closed)) closeFloat();
+}, "domwindowclosed");
+// Closed, it is no "recently closed window" to reopen: that would be a plain window, not on top.
+const FLOATS = PANELS.map(p => p.float).filter(Boolean);
+if (FLOATS.length) Services.obs.addObserver(() => {
+  const at = SessionStore.getClosedWindowData().findIndex(c =>
+    c.tabs?.some(t => t.entries?.some(e => FLOATS.includes(e.url))));
+  if (at >= 0) SessionStore.forgetClosedWindow(at);
+}, "sessionstore-closed-objects-changed");
+
+// A registration lasts only while its handle lives: kept on the agent, which lives as long as the browser.
 agent.ifoxChrome ??= new Map();
 for (const p of PANELS) {
   if (!agent.ifoxChrome.has(p.id)) {
@@ -85,7 +149,9 @@ for (const p of PANELS) {
     onCommand(e) {
       // ownerGlobal is undefined through this sandbox's wrapper; defaultView works.
       const w = e.target.ownerDocument.defaultView;
-      if (p.tab) {
+      if (p.float && /^https?:/.test(w.gBrowser.selectedBrowser.currentURI?.spec ?? "")) {
+        openFloat(w, p.float);
+      } else if (p.tab) {
         // Its own tab: the page beside it keeps its full width.
         openOurs(w, pageOf(p));
       } else {

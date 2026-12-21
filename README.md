@@ -126,6 +126,7 @@ Run it yourself: `python tests/identity/compare.py 158.0.1 --assemble ours --run
   - A driven window never steals focus from your other programs, yet pages see it as in front
 - Adorea
   - The A button on the toolbar opens [Adorea](#adorea-browser-automation-ai), a browser automation AI
+  - On a web page it opens as a small window that stays on top, beside the page
   - It comes with the browser: one copy serves every profile, and its data follows you between them
   - It runs only in windows you open by hand; scripted runs never load it
 
@@ -141,7 +142,7 @@ All you need is a Windows 10 or 11 PC (64-bit) and Python. The browser itself in
 2. Open PowerShell and install Innocent Fox:
 
    ```
-   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.5/innocent_fox-0.2.5-py3-none-any.whl
+   pip install https://github.com/Galaxy-GunPowder/innocent-fox/releases/download/v0.2.6/innocent_fox-0.2.6-py3-none-any.whl
    ```
 
 3. Save this as `start.py`:
