@@ -455,19 +455,19 @@ python scripts/build.py package         # make the release zip
 
 ## Adorea: browser automation AI
 
-Adorea fills job applications from your résumé and your profile, inside the browser.
+Adorea is a browser AI that fills job applications from your résumé and profile. Tested on 20 live job posts on Greenhouse, Lever and Ashby.
 
-<a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="860" alt="A letter written from a job post, then a job form filled beside the Adorea window"></a>
+<a href="https://adorea.lientertainment.site/#autofill"><img src="docs/images/adorea-any-form.gif" width="860" alt="Browser AI for any form: a long form, a card-by-card form and a form inside an iframe fill side by side"></a>
 
-<sub>The real product and the real AI, with a made-up company and applicant; parts are sped up and labeled on screen. [Watch it in full size (38 s)](https://adorea.lientertainment.site/static/adorea/browser-demo.mp4)</sub>
+<sub>One click, three forms, 31 answers. You press Submit. Separate runs shown side by side; real AI, made-up companies and applicant. [Watch it in full size (28 s)](https://adorea.lientertainment.site/static/adorea/any-form.mp4)</sub>
 
-<a href="https://adorea.lientertainment.site/#any-form"><img src="docs/images/adorea-any-form.gif" width="860" alt="Browser AI for any form: a long form, a card-by-card form and a form inside an iframe fill side by side"></a>
+<a href="https://adorea.lientertainment.site/#letters"><img src="docs/images/adorea-letter.gif" width="860" alt="Adorea writes a cover letter from a job post and a résumé"></a>
 
-<sub>Three different forms, filled by the same AI: one long page, card by card, and a form embedded from another site. Three separate runs, shown side by side. [Watch it in full size (28 s)](https://adorea.lientertainment.site/static/adorea/any-form.mp4)</sub>
+<sub>Adorea writes a cover letter from your résumé and the job post. [Watch it in full size (12 s)](https://adorea.lientertainment.site/static/adorea/letter-generation.mp4)</sub>
 
 | Feature | What it does | Number |
 | --- | --- | --- |
-| Autofill | Fills text boxes, dropdowns, uploads and written answers from your résumé and profile. | **12**<br>fields filled in the demo |
+| Autofill | Fills text boxes, dropdowns, uploads and written answers from your résumé and profile. | **31**<br>answers filled in the demo |
 | Cover letters | Paste a job post, pick a résumé, edit the letter or email. | **13 s**<br>to write the demo's letter |
 
 - Click the <img src="ifox/ui/adorea/a.png" width="16" alt="Adorea"> Adorea button on the toolbar of a window you opened by hand. On a job page it opens beside the page.
