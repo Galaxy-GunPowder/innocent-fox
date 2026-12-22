@@ -469,7 +469,7 @@ Adorea is a browser AI that fills job applications from your résumé and profil
 | --- | --- | --- |
 | Autofill | Fills text boxes, dropdowns, uploads and written answers from your résumé and profile. | **31**<br>answers filled in the demo |
 | Cover letters | Paste a job post, pick a résumé, edit the letter or email. | **13 s**<br>to write the demo's letter |
-| Vs. by hand | One person filled the same 38-field test form by hand in 239 s; Adorea took 97 s with Instant typing. | **2.5×**<br>faster than by hand |
+| Vs. by hand | One person filled the same 38-field test form by hand in 239 s; Adorea took 97 s with Instant typing. | **2×**<br>faster than by hand |
 
 - Click the <img src="ifox/ui/adorea/a.png" width="16" alt="Adorea"> Adorea button on the toolbar of a window you opened by hand. On a job page it opens beside the page.
 - Sign in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). Adorea is closed source, apart from the browser.
