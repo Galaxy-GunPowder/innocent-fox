@@ -69,6 +69,8 @@ main h1 {
 /* About this profile */
 .story .summary { margin: 0; }
 .story .soft { margin: 0; color: var(--soft); }
+/* A line between the About blocks, as between the setting groups on the right. */
+.story .block { padding-top: 10px; border-top: 1px solid var(--line); }
 .story .block h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--soft); }
 .story ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .story li { display: flex; gap: 8px; min-width: 0; }
