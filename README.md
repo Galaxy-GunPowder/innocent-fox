@@ -459,11 +459,11 @@ Adorea is a browser AI that fills job applications from your résumé and profil
 
 <a href="https://adorea.lientertainment.site/#autofill"><img src="docs/images/adorea-any-form.gif" width="860" alt="Browser AI for any form: a long form, a card-by-card form and a form inside an iframe fill side by side"></a>
 
-<sub>One click, three forms, 31 answers. You press Submit. Separate runs shown side by side; real AI, made-up companies and applicant. [Watch it in full size (28 s)](https://adorea.lientertainment.site/static/adorea/any-form.mp4)</sub>
+<sub>One click, three forms, 31 answers. You press Submit. Separate runs shown side by side; real AI, made-up companies and applicant. [Watch it in full size (23 s)](https://adorea.lientertainment.site/static/adorea/any-form.mp4)</sub>
 
 <a href="https://adorea.lientertainment.site/#letters"><img src="docs/images/adorea-letter.gif" width="860" alt="Adorea writes a cover letter from a job post and a résumé"></a>
 
-<sub>Adorea writes a cover letter from your résumé and the job post. [Watch it in full size (12 s)](https://adorea.lientertainment.site/static/adorea/letter-generation.mp4)</sub>
+<sub>Adorea writes a cover letter from your résumé and the job post. [Watch it in full size (6 s)](https://adorea.lientertainment.site/static/adorea/letter-generation.mp4)</sub>
 
 | Feature | What it does | Number |
 | --- | --- | --- |
