@@ -455,16 +455,16 @@ python scripts/build.py package         # make the release zip
 
 ## Adorea: browser automation AI
 
-Adorea applies for jobs with you, inside the browser.
+Adorea fills job applications from your résumé and your profile, inside the browser.
 
 <a href="https://adorea.lientertainment.site/"><img src="docs/images/adorea-demo.gif" width="860" alt="A letter written from a job post, then a job form filled beside the Adorea window"></a>
 
-<sub>The real product and the real AI, with a made-up company and applicant; parts are sped up and labeled on screen. [Watch it in full size (46 s)](https://adorea.lientertainment.site/static/adorea/browser-demo.mp4)</sub>
+<sub>The real product and the real AI, with a made-up company and applicant; parts are sped up and labeled on screen. [Watch it in full size (38 s)](https://adorea.lientertainment.site/static/adorea/browser-demo.mp4)</sub>
 
 | Feature | What it does | Number |
 | --- | --- | --- |
-| Letter generation | Paste a job post, pick a résumé, edit the letter or email. | **50**<br>letters or emails a day, free |
-| Autofill | Fills text boxes, dropdowns, uploads and written answers; you check and submit. | **12**<br>fields filled in the demo |
+| Autofill | Fills text boxes, dropdowns, uploads and written answers from your résumé and profile. | **12**<br>fields filled in the demo |
+| Cover letters | Paste a job post, pick a résumé, edit the letter or email. | **13 s**<br>to write the demo's letter |
 
 - Click the <img src="ifox/ui/adorea/a.png" width="16" alt="Adorea"> Adorea button on the toolbar of a window you opened by hand. On a job page it opens beside the page.
 - Sign in at [adorea.lientertainment.site](https://adorea.lientertainment.site/). Adorea is closed source, apart from the browser.
