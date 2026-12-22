@@ -35,6 +35,7 @@ from pathlib import Path
 
 from . import fingerprint as fp
 from . import profile as pf
+from . import story
 from . import versions
 from .browser import HAND_ADDONS
 from .install import HOME
@@ -320,6 +321,14 @@ def _row(name, open_name):
             "graphics": f"{f.gpu[1]}" if f.gpu_mode == "fake" else "this computer's own GPU",
         },
     }
+
+
+def profile_about(name):
+    """What the profile has been used for (ifox/story.py), for the Profiles page."""
+    if name == pf.DEFAULT:
+        return {"name": name, "none": "Nothing is kept: every start is a new device with no history."}
+    p = pf.load(name)
+    return {"name": name, **story.about(p.folder, p.sessions())}
 
 
 def exit_text(b):

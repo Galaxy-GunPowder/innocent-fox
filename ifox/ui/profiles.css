@@ -24,33 +24,59 @@ body {
   gap: 20px;
 }
 
-/* The Profiles tab: list on the left, the chosen profile on the right. */
+/* The Profiles tab: one column, the picker on top (owner, 2026-12-22: a dropdown, smaller type). */
 body.page {
   display: block;
   padding: 0;
+  font-size: 13px;
 }
 main {
   box-sizing: border-box;
-  max-width: 980px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 32px 24px 48px;
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  column-gap: 40px;
-  row-gap: 20px;
-  align-items: start;
+  padding: 24px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 main h1 {
-  grid-column: 1 / -1;
   margin: 0;
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 600;
 }
-main #error { grid-column: 1 / -1; }
-#detail { max-width: 620px; }
-@media (max-width: 760px) {
-  main { grid-template-columns: minmax(0, 1fr); }
+.picker { display: flex; gap: 8px; }
+.picker .pick {
+  flex: 1; min-width: 0; min-height: 32px; padding: 3px 8px;
+  border: 1px solid var(--input-border-color, var(--line)); border-radius: var(--radius);
+  background: var(--input-background-color, var(--box)); font-weight: 600;
 }
+.page .btn { min-height: 32px; padding: 4px 12px; }
+.page label.field input, .page label.field select { min-height: 30px; padding: 3px 8px; }
+.page #detail h2 { font-size: 16px; }
+.page .group h3 { font-size: 13px; }
+.page .group { gap: 9px; padding-top: 11px; }
+.page #detail { gap: 11px; }
+.page #detail .head { min-height: 30px; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.cols.one { grid-template-columns: minmax(0, 1fr); }
+.col { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+.col > .group:first-child { border-top: 0; padding-top: 0; }
+.wipe { padding-top: 10px; border-top: 1px solid var(--line); }
+@media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.picker { max-width: 520px; }
+
+/* About this profile */
+.story .summary { margin: 0; }
+.story .soft { margin: 0; color: var(--soft); }
+.story .block h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--soft); }
+.story ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.story li { display: flex; gap: 8px; min-width: 0; }
+.story li .main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story li .sub { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.story .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.story .chip { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; }
+.story .chip b { font-weight: 400; color: var(--soft); }
 
 button, input, select, textarea {
   font: inherit;

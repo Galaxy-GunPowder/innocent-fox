@@ -14,6 +14,8 @@ let wipe = false;
 let confirming = false;
 let deleting = false;    // asking "delete this profile?"
 let creating = false;
+const abouts = {};       // name -> what the profile has been used for (ifox/story.py), asked for on select
+const asked = new Set(); // names asked for since the page opened
 
 // Every profile setting, by group. An empty box = auto, or the device's value (shown greyed).
 const GROUPS = [
@@ -80,22 +82,24 @@ function select(name) {
     confirming = false;
     deleting = false;
   }
+  ask(name);
   render();
 }
 
+function ask(name) {
+  if (!name || asked.has(name)) return;
+  asked.add(name);
+  send({ do: "about", name });
+}
+
+/* THE PROFILE PICKER: one dropdown (owner, 2026-12-22: "make this a dropdown"), the chosen
+   profile's one-line summary under it, and New profile beside it. */
 function renderList() {
   const busy = !!state.busy;
-  const rows = state.profiles.map(p =>
-    el("button", {
-      class: "row" + (p.name === selected ? " selected" : ""),
-      disabled: busy,
-      onclick: () => select(p.name),
-    },
-    el("span", { class: "text" },
-      el("div", { class: "name", textContent: p.title }),
-      el("div", { class: "about", textContent: p.about })),
-    p.open ? el("span", { class: "open", textContent: "Open" }) : null)
-  );
+  const pick = el("select", { class: "pick", disabled: busy, "aria-label": "Profile",
+    onchange: e => select(e.target.value) },
+    state.profiles.map(p => el("option", { value: p.name, selected: p.name === selected,
+      textContent: p.title + (p.open ? "  (open)" : "") })));
   let tail;
   if (creating) {
     const input = el("input", { type: "text", placeholder: "Name: letters, digits, _ . -", disabled: busy });
@@ -116,10 +120,45 @@ function renderList() {
         onclick: () => { creating = false; render(); } }));
     setTimeout(() => input.focus(), 0);
   } else {
-    tail = el("button", { class: "btn wide", textContent: "New profile", disabled: busy,
+    tail = el("button", { class: "btn", textContent: "New profile", disabled: busy,
       onclick: () => { creating = true; render(); } });
   }
-  document.getElementById("list").replaceChildren(...rows, tail);
+  document.getElementById("list").replaceChildren(
+    ...[el("div", { class: "picker" }, pick, creating ? null : tail), creating ? tail : null].filter(Boolean));
+}
+
+/* WHAT THIS PROFILE IS FOR: its runs, the sites it visits, its latest pages and open tabs. */
+function renderAbout(p) {
+  const a = abouts[p.name];
+  const box = el("section", { class: "group story" }, el("h3", { textContent: "About this profile" }));
+  if (!a) {
+    box.append(el("p", { class: "soft", textContent: "Reading its history…" }));
+    return box;
+  }
+  if (a.none) {
+    box.append(el("p", { class: "soft", textContent: a.none }));
+    return box;
+  }
+  const r = a.runs || {};
+  const facts = [
+    r.count ? `${r.count} run${r.count === 1 ? "" : "s"}${r.total ? `, ${r.total} in total` : ""}` : "Never run yet",
+    r.last ? `last used ${r.last}` : "",
+    a.cookie_sites != null ? `cookies from ${a.cookie_sites} site${a.cookie_sites === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  box.append(el("p", { class: "summary", textContent: facts.join(" · ") }));
+  const list = (title, rows, draw) => rows && rows.length
+    ? el("div", { class: "block" }, el("h4", { textContent: title }), el("ul", {}, rows.map(x => el("li", {}, draw(x))))) : null;
+  const line = (main, sub) => [el("span", { class: "main", textContent: main, title: main }), el("span", { class: "sub", textContent: sub })];
+  const parts = [
+    a.sites && a.sites.length ? el("div", { class: "block" }, el("h4", { textContent: "Most visited, last 90 days" }),
+      el("div", { class: "chips" }, a.sites.map(x => el("span", { class: "chip", textContent: x.host },
+        el("b", { textContent: " " + x.visits }))))) : null,
+    list("Open tabs", a.tabs, x => line(x.title, x.host)),
+    list("Recent pages", a.pages, x => line(x.title, `${x.host} · ${x.when}`)),
+    list("Recent runs", r.recent, x => line(x.when, [x.length, x.where].filter(Boolean).join(" · "))),
+  ].filter(Boolean);
+  box.append(...(parts.length ? parts : [el("p", { class: "soft", textContent: "No history yet." })]));
+  return box;
 }
 
 function field(f, p, busy) {
@@ -171,23 +210,30 @@ function renderDetail() {
   }
   if (p.open && state.exit) {
     kids.push(el("p", { class: "exit", textContent: state.exit }));
+  } else if (p.editable) {
+    kids.push(el("p", { class: "exit", textContent: p.about }));
   }
+  /* TWO COLUMNS (owner, 2026-12-22): what the profile has been used for, with Wipe, on the left;
+     its settings on the right. One column when the tab is narrow. */
+  const left = [renderAbout(p)], right = [];
   if (p.editable) {
     const now = Object.fromEntries(FIELDS.map(f => [f.key, f.key in draft ? draft[f.key] : (p.settings[f.key] ?? "")]));
     for (const g of GROUPS) {
       const shown = g.fields.filter(f => !f.when || f.when(now));
-      kids.push(el("section", { class: "group" }, el("h3", { textContent: g.title }), shown.map(f => field(f, p, busy))));
+      right.push(el("section", { class: "group" }, el("h3", { textContent: g.title }), shown.map(f => field(f, p, busy))));
     }
-    kids.push(el("section", { class: "group sees" }, el("h3", { textContent: "What sites see" }),
+    right.push(el("section", { class: "group sees" }, el("h3", { textContent: "What sites see" }),
       Object.entries(p.sees || {}).map(([k, v]) => el("div", { class: "seen" },
         el("span", { textContent: k[0].toUpperCase() + k.slice(1) }), el("span", { textContent: v })))));
-    kids.push(el("label", { class: "check" },
+    left.push(el("label", { class: "check wipe" },
       el("input", { type: "checkbox", checked: wipe, disabled: busy,
         onchange: e => { wipe = e.target.checked; confirming = false; render(); } }),
-      el("span", { textContent: "Wipe history first: cookies, logins and history go; settings and device stay" })));
+      el("span", { textContent: "Wipe history on the next run: cookies, logins and history go; settings and device stay" })));
   } else {
-    kids.push(el("p", { class: "exit", textContent: p.about }));
+    left.push(el("p", { class: "exit", textContent: p.about }));
   }
+  kids.push(el("div", { class: "cols" + (right.length ? "" : " one") },
+    el("div", { class: "col" }, left), right.length ? el("div", { class: "col" }, right) : null));
   if (busy) {
     kids.push(el("button", { class: "btn primary wide", textContent: state.busy, disabled: true }));
   } else if (confirming) {
@@ -223,6 +269,7 @@ function render() {
 
 window.addEventListener("ifox-state", e => {
   state = JSON.parse(e.detail);
+  if (state.about) abouts[state.about.name] = state.about;
   if (state.select) {
     selected = state.select;
     draft = {};
@@ -233,6 +280,7 @@ window.addEventListener("ifox-state", e => {
   if (!selected || !profileNamed(selected)) {
     selected = state.profiles.find(p => p.open)?.name ?? state.profiles[0]?.name;
   }
+  ask(selected);
   render();
 });
 

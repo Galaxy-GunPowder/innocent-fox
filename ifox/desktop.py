@@ -98,6 +98,8 @@ class Desk:
         if panel == "profiles" and do == "state":
             sidebar.push(b, PROFILES_PANEL, sidebar.profiles_state(b, error=self.error))
             self.error = ""
+        elif panel == "profiles" and do == "about":
+            sidebar.push(b, PROFILES_PANEL, {**sidebar.profiles_state(b), "about": sidebar.profile_about(msg["name"])})
         elif panel == "profiles" and do == "new":
             pf.create(msg["name"])
             sidebar.push(b, PROFILES_PANEL, sidebar.profiles_state(b, select=msg["name"]))
