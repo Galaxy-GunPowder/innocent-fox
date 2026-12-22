@@ -461,6 +461,10 @@ Adorea fills job applications from your résumé and your profile, inside the br
 
 <sub>The real product and the real AI, with a made-up company and applicant; parts are sped up and labeled on screen. [Watch it in full size (38 s)](https://adorea.lientertainment.site/static/adorea/browser-demo.mp4)</sub>
 
+<a href="https://adorea.lientertainment.site/#any-form"><img src="docs/images/adorea-any-form.gif" width="860" alt="Browser AI for any form: a long form, a card-by-card form and a form inside an iframe fill side by side"></a>
+
+<sub>Three different forms, filled by the same AI: one long page, card by card, and a form embedded from another site. Three separate runs, shown side by side. [Watch it in full size (28 s)](https://adorea.lientertainment.site/static/adorea/any-form.mp4)</sub>
+
 | Feature | What it does | Number |
 | --- | --- | --- |
 | Autofill | Fills text boxes, dropdowns, uploads and written answers from your résumé and profile. | **12**<br>fields filled in the demo |
